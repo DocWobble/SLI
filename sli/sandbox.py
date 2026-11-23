@@ -11,7 +11,7 @@ def command(work, script, timeout=60, runtime=None, spool=None):
     argv+=['--proc','/proc','--dev','/dev',
            '--tmpfs','/tmp','--dir','/home/agent','--setenv','HOME','/home/agent',
            '--setenv','PATH','/usr/bin:/bin','--setenv','LANG','C.UTF-8',
-           '--bind',str(Path(work).resolve()),'/work','--chdir','/work','/bin/sh','-c',script]
+           '--bind',str(Path(work).resolve()),'/work','--chdir','/work','/bin/bash','-o','pipefail','-c',script]
     # RLIMIT_NPROC is per real UID, including host threads. Reserve a bounded
     # increment over the observed host count rather than rejecting namespaces.
     user_tasks=0

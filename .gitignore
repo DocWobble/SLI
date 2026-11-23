@@ -41,3 +41,9 @@ qualification-inspection/
 /fidelity-finish-results.json
 /fidelity-export.json
 /discovery-population-fidelity.json
+/.runtime-build/
+/runtime-v*/
+/runtime-qualification.json
+/discovery-population-runtime-v4.json
+/discovery-population-pre-runtime-v4.json
+/runtime-qualification-result.json

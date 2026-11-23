@@ -38,6 +38,23 @@ class InstrumentTests(unittest.TestCase):
         self.assertEqual([r['status'] for r in self.s.db.execute('SELECT * FROM jobs')],['paused','queued'])
         self.assertIsNotNone(self.s.db.execute('SELECT run FROM jobs WHERE id=?',(jobs[0],)).fetchone()[0])
 
+    def test_pipeline_reports_upstream_failure(self):
+        r=command(self.project,"command_that_does_not_exist | head -100")
+        self.assertEqual(r['code'],127)
+        self.assertIn(b'command not found',r['stderr'])
+
+    def test_offline_python_test_runtime(self):
+        runtime=pathlib.Path(__file__).resolve().parents[1]/'runtime-v4'
+        if not runtime.exists(): self.skipTest('v2 runtime not built')
+        (self.project/'test_smoke.py').write_text('def test_arithmetic(): assert 2+2==4\n')
+        r=command(self.project,'python -m pytest -q test_smoke.py',runtime=runtime)
+        self.assertEqual(r['code'],0,r['stderr'])
+        self.assertIn(b'1 passed',r['stdout'])
+        (self.project/'test_smoke.py').write_text('def test_arithmetic(): assert 2+2==5\n')
+        r=command(self.project,'python3 -m pytest -q test_smoke.py | head -100',runtime=runtime)
+        self.assertEqual(r['code'],1,r['stderr'])
+        self.assertIn(b'1 failed',r['stdout'])
+
     def test_twelve_transfers_fresh_messages(self):
         cp=self.root()
         for i in range(13):

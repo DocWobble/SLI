@@ -178,3 +178,40 @@ execution pauses that job and stops dispatch; service restart resumes its saved
 state. Stop the worker service for maintenance; the UI pause control also prevents
 dispatch. The worker's 20-second restart interval checks for new work when idle.
 Use `systemctl --user stop sli-worker sli-model` to release the GPU.
+
+The corrected experiment runtime is `runtime-v4` (older frozen runtimes remain
+available for exact historical replay). It includes `python` and `python3`, the
+standard library, and pinned pytest dependencies from `runtime-test-requirements.txt`.
+Build a fresh runtime with:
+
+```sh
+python3 -m venv .runtime-build
+.runtime-build/bin/python -m pip install -r runtime-test-requirements.txt
+python3 -m sli.cli runtime /absolute/path/to/new-runtime --test-packages "$PWD/.runtime-build/lib/python3.12/site-packages"
+```
+
+Package installation is a setup step; agent execution remains network-isolated.
+Shell commands now use Bash with `pipefail`: failure before `| head` returns a
+failure rather than the last filter's success. Commands that deliberately handle
+errors still follow Bash semantics. Source checkpoints retain their original
+controller and runtime, so this change does not silently alter historical replays.
+The runtime qualification is a labeled continuation of the generated planner,
+with a normal assignment to run tests, repair failures and exercise its CLI.
+The replacement discovery population starts from the original four project states
+with the corrected runtime; its population record is linked by an environment
+revision record to the previous population. Old pending jobs are held, not erased.
+
+GPU cost guard: `sli-guard.service` runs on CPU, and the model service is bound to
+it. Defaults stop both worker and model after 60 seconds with no active job,
+120 seconds with no completed inference/tool action, or a 15-minute GPU lease,
+even when work is progressing. Stops pause the queue and archive a reason.
+Incoming requests and GPU utilization alone do not count as completed work.
+Adjust the explicit `--idle`, `--stall`, and `--lease` values in the guard unit
+for a different compute allowance, then reload/restart the guard. A manual
+`systemctl --user stop sli-worker sli-model` releases the GPU immediately.
+After reviewing a stop, resume the queue and start the worker/model services to
+begin another bounded lease. The guard remains active while inference is stopped;
+it does not automatically restart inference after a safety stop.
+The lease counts model-active time across automatic server restarts. Restart the
+guard explicitly to grant a new allowance; merely restarting the model does not
+renew an exhausted allowance. Keep the guard running throughout an experiment.

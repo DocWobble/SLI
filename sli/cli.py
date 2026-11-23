@@ -10,7 +10,7 @@ def main():
     sub=p.add_subparsers(dest='cmd',required=True)
     a=sub.add_parser('adaptive'); a.add_argument('spec'); a.add_argument('--campaign')
     a=sub.add_parser('restore-code'); a.add_argument('checkpoint'); a.add_argument('destination')
-    a=sub.add_parser('runtime'); a.add_argument('path')
+    a=sub.add_parser('runtime'); a.add_argument('path'); a.add_argument('--test-packages')
     a=sub.add_parser('init'); a.add_argument('project'); a.add_argument('task'); a.add_argument('config'); a.add_argument('--seed',type=int)
     a=sub.add_parser('series'); a.add_argument('checkpoint'); a.add_argument('--handoffs',type=int,default=12); a.add_argument('--priority',type=int,default=0)
     a=sub.add_parser('enqueue'); a.add_argument('checkpoint'); a.add_argument('--priority',type=int,default=0)
@@ -40,7 +40,7 @@ def main():
         result={'directory':str(destination.parent),'command':'python3 -m sli.cli --store '+str(s.root)+' worker'}
     elif args.cmd=='runtime':
         from .runtime import build
-        result=build(args.path)
+        result=build(args.path,args.test_packages)
     elif args.cmd=='init':
         config=json.loads(Path(args.config).read_text())
         if args.seed is not None: config['seed']=args.seed

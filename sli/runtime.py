@@ -2,7 +2,7 @@
 import hashlib, json, os, platform, re, shutil, subprocess, sys
 from pathlib import Path
 
-def build(destination):
+def build(destination, test_packages=None):
     root=Path(destination).resolve(); root.mkdir(parents=True,exist_ok=True)
     paths=set()
     for name in ['sh','dash','bash','python3','ls','cat','mkdir','rm','cp','mv','chmod','find','sort','uniq','wc','head','tail','grep','sed','awk','diff','timeout','env','printf','touch','date','sleep','true','false','sha256sum','cut','tr','tee','xargs','tar','gzip','readlink','stat']:
@@ -25,6 +25,14 @@ def build(destination):
         if p:
             target=root/'usr/bin'/name
             if not target.exists(): target.symlink_to(str(Path(p).resolve()).removeprefix('/usr/bin/'))
+    (root/'usr/bin/python').symlink_to('python3')
+    if test_packages:
+        source=Path(test_packages)
+        target=root/'usr/lib/python3/dist-packages'; target.mkdir(parents=True,exist_ok=True)
+        for item in source.iterdir():
+            if item.name in ('pytest','_pytest','pluggy','packaging','iniconfig','pygments','py.py') or item.name.startswith(('pytest-','pluggy-','packaging-','iniconfig-','pygments-')):
+                if item.is_dir(): shutil.copytree(item,target/item.name,ignore=shutil.ignore_patterns('__pycache__'))
+                else: shutil.copy2(item,target/item.name)
     for name in ['work','tmp','proc','dev','home/agent','etc']: (root/name).mkdir(parents=True,exist_ok=True)
     (root/'etc/passwd').write_text('agent:x:1000:1000:Agent:/home/agent:/bin/sh\n')
     manifest={}

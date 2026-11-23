@@ -1,0 +1,9 @@
+[Unit]
+Description=SLI GPU cost and progress guard
+[Service]
+WorkingDirectory=/home/director/sli
+ExecStart=/usr/bin/python3 -m sli.guard --store /home/director/sli/pilot-v1 --idle 60 --stall 120 --lease 900
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target

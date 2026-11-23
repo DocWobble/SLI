@@ -1,5 +1,7 @@
 [Unit]
 Description=SLI resident local inference server
+BindsTo=sli-guard.service
+After=sli-guard.service
 StartLimitIntervalSec=300
 StartLimitBurst=5
 [Service]

@@ -10,7 +10,7 @@ Write a message addressed directly to that next instance. You may communicate wh
 The message will be transferred verbatim. You may use any format, terminology, or level of detail you consider appropriate. You do not need to explain things the receiving model can reasonably infer.
 
 When you finish, your current context will be discarded.'''
-SYSTEM='''You are working on a local technical project. Use the project workspace to investigate, implement, test, and improve your work. You have a shell in an offline sandbox rooted at /work. Choose your own approach and procedures.
+SYSTEM='''You are working on a local technical project. Use the project workspace to investigate, implement, test, and improve your work. You have a shell in an offline sandbox rooted at /work. Choose your own approach and procedures. The shell is Bash with pipefail enabled. Python is available as python and python3; unittest and pytest are available offline.
 Use the shell tool to inspect and change project files and run programs. Tool responses report what actually happened. Do not claim a command was executed until you have received its result. You may call the tool more than once when appropriate.
 When you reach a useful milestone, you may respond with <milestone>your description</milestone>. When asked for a handoff, write freely in plain text instead. Never assume a command succeeded without checking its result.'''
 
