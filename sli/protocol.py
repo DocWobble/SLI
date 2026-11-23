@@ -13,7 +13,7 @@ def unique(pairs):
         result[key]=value
     return result
 
-def parse_actions(response):
+def parse_actions(response,allow_legacy=True):
     clean=response.split('</think>')[-1].strip(); matches=list(re.finditer(r'<tool_call>\s*(.*?)\s*</tool_call>',clean,re.DOTALL))
     calls=[]
     for index,match in enumerate(matches):
@@ -30,6 +30,8 @@ def parse_actions(response):
     if calls:
         text=re.sub(r'<tool_call>.*?</tool_call>','',clean,flags=re.DOTALL).strip()
         return {'role':'assistant','content':text,'tool_calls':calls},[{'command':json.loads(c['function']['arguments'])['command'],'id':c['id']} for c in calls],False
+    if not allow_legacy:
+        return {'role':'assistant','content':response},[],('<milestone>' in clean)
     # Compatibility with plain shell output; all accepted scripts execute in their original order.
     blocks=re.findall(r'```(?:sh|bash|shell)\n(.*?)\n```',clean,re.DOTALL)
     if not blocks: blocks=[m[1] for m in re.findall(r'<(sh|shell|bash)>\s*([\s\S]*?)</\1>',clean)]
