@@ -1,4 +1,4 @@
-import hashlib, json, os, sqlite3, uuid, base64
+import hashlib, json, os, sqlite3, uuid, base64, time
 from pathlib import Path
 
 def packed(x):
@@ -13,6 +13,11 @@ class Store:
         self.db.executescript('''PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
         CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,parent TEXT,body TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,run TEXT,kind TEXT,object TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE IF NOT EXISTS event_clocks(seq INTEGER PRIMARY KEY,wall_ns INTEGER NOT NULL,monotonic_ns INTEGER NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS events_immutable_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'Experimental events are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS events_immutable_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'Experimental events are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS clocks_immutable_update BEFORE UPDATE ON event_clocks BEGIN SELECT RAISE(ABORT,'Experimental event clocks are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS clocks_immutable_delete BEFORE DELETE ON event_clocks BEGIN SELECT RAISE(ABORT,'Experimental event clocks are immutable'); END;
         CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(run,kind,text);
         CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,checkpoint TEXT,priority INTEGER,status TEXT,run TEXT,error TEXT);
         CREATE TABLE IF NOT EXISTS record_checksums(id TEXT PRIMARY KEY,object TEXT NOT NULL);
@@ -43,8 +48,10 @@ class Store:
         if row is None: raise KeyError(i)
         return dict(row)|{'body':json.loads(row['body'])}
     def event(self,run,kind,body,text=None):
+        wall_ns=time.time_ns();monotonic_ns=time.monotonic_ns()
         h=self.blob(packed(body))
-        self.db.execute('INSERT INTO events(run,kind,object) VALUES(?,?,?)',(run,kind,h))
+        event=self.db.execute('INSERT INTO events(run,kind,object) VALUES(?,?,?)',(run,kind,h))
+        self.db.execute('INSERT INTO event_clocks VALUES(?,?,?)',(event.lastrowid,wall_ns,monotonic_ns))
         if text is not None: self.db.execute('INSERT INTO search VALUES(?,?,?)',(run,kind,text.encode('utf-8','backslashreplace').decode('utf-8')))
         self.db.commit(); return h
     def snapshot(self,path):
