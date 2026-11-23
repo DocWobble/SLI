@@ -57,7 +57,11 @@ def create(engine, tasks, initial_snapshot, config, rounds=4, priority=0, seed=3
     for i, cp in enumerate(roots):
         store.db.execute(
             'INSERT INTO shared_agents VALUES(?,?,?,NULL)', (group, i, cp))
-    job = engine.enqueue(roots[0], priority)
+    # Queue registration and group membership become visible atomically.
+    job = uuid.uuid4().hex
+    store.db.execute(
+        'INSERT INTO jobs VALUES(?,?,?,?,?,?)',
+        (job, roots[0], priority, 'queued', None, None))
     store.db.execute(
         'INSERT INTO shared_jobs VALUES(?,?,?,?,NULL)', (job, group, 0, 0))
     store.db.commit()
