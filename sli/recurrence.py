@@ -81,15 +81,25 @@ def _lineages(store):
         run, result = done
         summary = json.loads(result['body'])
         handoff = store.read(summary['handoff']).decode('utf-8', 'replace')
-        commands = []
+        commands, artifacts, outputs = [], [], []
         for event in store.db.execute(
-                "SELECT seq,object FROM events WHERE run=? AND kind='tool' ORDER BY seq", (run,)):
+                "SELECT seq,kind,object FROM events WHERE run=? AND "
+                "kind IN ('tool','file_change','inference_output') ORDER BY seq", (run,)):
             payload = json.loads(store.read(event['object']))
-            commands.append({'event': event['seq'], 'text': payload['command']})
+            if event['kind'] == 'tool':
+                commands.append({'event': event['seq'], 'text': payload['command']})
+            elif event['kind'] == 'file_change':
+                entry = payload.get('after') or {}
+                content = store.read(entry['blob']).decode('utf-8', 'replace')[:4096] if entry.get('blob') else ''
+                artifacts.append({'event': event['seq'], 'text': payload['path'] + '\n' + content})
+            elif event['kind'] == 'inference_output' and payload.get('text'):
+                outputs.append({'event': event['seq'],
+                                'text': store.read(payload['text']).decode('utf-8', 'replace')[:12000]})
         groups[root].append({
             'checkpoint': record['id'], 'run': run, 'result': result['id'],
             'generation': body.get('generation', 0), 'task': body['task'],
             'handoff': handoff, 'commands': commands,
+            'artifacts': artifacts, 'outputs': outputs,
         })
     return {root: sorted(rows, key=lambda r: r['generation'])
             for root, rows in groups.items()}
@@ -105,6 +115,8 @@ def candidates(store, limit=40, min_gap=1):
     root_presence = collections.Counter()
     handoff_features = {}
     action_features = {}
+    artifact_features = {}
+    output_features = {}
     for root, rows in groups.items():
         seen_root = set()
         for row in rows:
@@ -116,12 +128,19 @@ def candidates(store, limit=40, min_gap=1):
                 for motif in _motifs(text):
                     actions.add(motif)
             action_features[row['checkpoint']] = actions
+            artifact_features[row['checkpoint']] = {
+                motif for entry in row['artifacts'] for motif in _motifs(entry['text'])
+            }
+            output_features[row['checkpoint']] = {
+                motif for entry in row['outputs'] for motif in _motifs(entry['text'])
+            }
             seen_root.update(handoff_features[row['checkpoint']])
         root_presence.update(seen_root)
     total_roots = len(groups)
     findings = []
     for root, rows in groups.items():
-        for channel, features in [('handoff', handoff_features), ('tool_command', action_features)]:
+        for channel, features in [('handoff', handoff_features), ('tool_command', action_features),
+                                  ('file_change', artifact_features), ('agent_output', output_features)]:
             members = [features[r['checkpoint']] for r in rows]
             index = collections.defaultdict(list)
             for i, feats in enumerate(members):
@@ -141,8 +160,14 @@ def candidates(store, limit=40, min_gap=1):
                     snippet = lambda text: next(
                         (line[:240] for line in text.splitlines() if motif in line.casefold()),
                         text[:240])
-                    a_text = a['handoff'] if channel == 'handoff' else '\n'.join(c['text'] for c in a['commands'])
-                    z_text = z['handoff'] if channel == 'handoff' else '\n'.join(c['text'] for c in z['commands'])
+                    sources = {'tool_command': 'commands', 'file_change': 'artifacts',
+                               'agent_output': 'outputs'}
+                    if channel == 'handoff':
+                        a_text, z_text = a['handoff'], z['handoff']
+                    else:
+                        field = sources[channel]
+                        a_text = '\n'.join(c['text'] for c in a[field])
+                        z_text = '\n'.join(c['text'] for c in z[field])
                     specificity = math.log((total_roots + 1) / (root_presence[motif] + 0.5)) if channel == 'handoff' else 1.0
                     findings.append({
                         'kind': 'literal_gap_candidate',
@@ -159,8 +184,8 @@ def candidates(store, limit=40, min_gap=1):
     return {'lineages': len(groups), 'completed_generations': sum(map(len, groups.values())),
             'candidates': findings[:limit], 'total_raw_candidates': len(findings),
             'limitations': [
-                'Only exact lexical motifs and observed shell-command text are detected.',
-                'Synonyms, paraphrases and behavior expressed only through files can be missed.',
+                'Only exact lexical motifs across handoffs, agent outputs, tool commands and file changes are detected.',
+                'Synonyms, paraphrases and nontextual behaviors can be missed.',
                 'A handoff expression gap does not establish latent information or causal inheritance.',
                 'Replay with inherited-message and workspace interventions is required.'
             ]}
