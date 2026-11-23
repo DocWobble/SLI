@@ -44,6 +44,10 @@ def serve(root,url,port):
                 if path.path=='/api/recurrence':
                     from .recurrence import candidates
                     return self.send(candidates(s,limit=max(1,min(100,int(q.get('limit',['40'])[0])))))
+                if path.path=='/api/fuzzy':
+                    from .fuzzy import candidates
+                    return self.send(candidates(s,limit=max(1,min(100,int(q.get('limit',['40'])[0]))),
+                               threshold=float(q.get('threshold',['0.62'])[0])))
                 self.send({'error':'not found'},404)
             except Exception as e: self.send({'error':str(e)},400)
         def do_POST(self):
