@@ -41,7 +41,7 @@ def _lineages(store):
     groups = collections.defaultdict(list)
     for record in mapping.values():
         body = record['body']
-        if body.get('condition', {}).get('type', 'natural') != 'natural':
+        if body.get('condition', {}).get('type', 'natural') not in ('natural', 'shared_population'):
             continue
         ancestor = record
         visited = set()
