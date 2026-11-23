@@ -41,6 +41,9 @@ def serve(root,url,port):
                     from .search import pattern_history
                     return self.send(pattern_history(s,q['checkpoint'][0],q['q'][0]))
                 if path.path=='/api/features': return self.send(discovery(s))
+                if path.path=='/api/recurrence':
+                    from .recurrence import candidates
+                    return self.send(candidates(s,limit=max(1,min(100,int(q.get('limit',['40'])[0])))))
                 self.send({'error':'not found'},404)
             except Exception as e: self.send({'error':str(e)},400)
         def do_POST(self):
