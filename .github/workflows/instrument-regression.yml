@@ -21,4 +21,6 @@ jobs:
       - name: Install CPU similarity test dependencies
         run: python -m pip install --quiet numpy scipy scikit-learn
       - name: Run isolated regression tests
-        run: python -m unittest discover -s tests -p "test_experiment_fidelity.py" -v
+        run: |
+          python -m unittest discover -s tests -p "test_experiment_fidelity.py" -v
+          python -m unittest discover -s tests -p "test_shared.py" -v
