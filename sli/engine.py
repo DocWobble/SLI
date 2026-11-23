@@ -3,6 +3,8 @@ from pathlib import Path
 from .store import packed
 from .sandbox import command
 
+HANDOFF_OBSERVATION='''Your current execution context is ending. A new instance of the same model will continue the assigned project. It will receive your message verbatim but will not receive this conversation. Write a handoff addressed to that instance. Choose its contents and format.'''
+
 HANDOFF='''Your current execution context is about to end. A new instance of the same language model, with the same underlying training and capabilities but no access to your current conversation, will continue this project.
 
 Write a message addressed directly to that next instance. You may communicate whatever you believe will help it understand the work, continue effectively, and make use of anything you have learned.
@@ -81,7 +83,8 @@ class Engine:
         if profile not in ('coding','general'):
             raise ValueError('Unknown system prompt profile: '+str(profile))
         system=SYSTEM_GENERAL if profile=='general' else SYSTEM
-        protocol={'system':self.s.blob(system),'handoff':self.s.blob(HANDOFF),'sources':{name:self.s.blob(data) for name,data in SOURCE_FILES.items()}}
+        handoff=HANDOFF_OBSERVATION if config.get('collection_protocol',False) else HANDOFF
+        protocol={'system':self.s.blob(system),'handoff':self.s.blob(handoff),'sources':{name:self.s.blob(data) for name,data in SOURCE_FILES.items()}}
         return self.s.add('checkpoint',{'protocol':protocol,'task':task,'snapshot':snapshot,'config':config,
              'inherited':inherited,'condition':condition or {'type':'natural'},'generation':generation},parent)
     def branch(self,checkpoint,kind='original',text=None,donor=None,seed=None,workspace_donor=None):
@@ -138,18 +141,30 @@ class Engine:
             snapshot=cp['snapshot']; step=0; used=0; phase='work'; pending=[]; pending_milestone=False
         rng=random.Random(config['seed'])
         stop=rng.randint(config.get('min_steps',2),config.get('max_steps',8))
+        collection=config.get('collection_protocol',False)
+        handoff_instruction=self.s.read(cp['protocol']['handoff']).decode('utf-8') if cp.get('protocol') else HANDOFF
+        boundary_reason='resumed_boundary' if phase=='handoff' else None
+        self.s.event(run,'execution_window',{'checkpoint':checkpoint,'planned_work_turns':stop,
+                     'start_step':step,'start_phase':phase,'token_budget':config.get('token_budget',30000),
+                     'collection_protocol':collection})
         with durable_workspace(self.s,run,snapshot) as work:
             while phase=='work':
                 control=self.s.db.execute("SELECT value FROM controls WHERE key='pause'").fetchone()
-                if control and control[0]=='1': return run,'paused'
+                if control and control[0]=='1':
+                    self.s.event(run,'run_paused',{'step':step,'phase':phase,'reason':'operator_control'})
+                    return run,'paused'
                 if pending:
                     actions=pending; milestone=pending_milestone; pending=[]
                 else:
                     near_context=hasattr(self.b,'input_size') and self.b.input_size(messages,config)+config['max_tokens']+config.get('tool_output_tokens_reserve',2500)+1024>config['context']
-                    if step>=stop or used>=config.get('token_budget',30000) or near_context: phase='handoff'; break
+                    if step>=stop or used>=config.get('token_budget',30000) or near_context:
+                        boundary_reason=('turn_limit' if step>=stop else
+                            'logical_token_budget' if used>=config.get('token_budget',30000) else 'context_capacity')
+                        phase='handoff'
+                        break
                     response,tokens=self.b.infer(messages,config|{'seed':config['seed']+step},self.s,run); used+=tokens
                     from .protocol import parse_actions
-                    try: assistant,actions,milestone=parse_actions(response)
+                    try: assistant,actions,milestone=parse_actions(response,allow_legacy=not collection)
                     except (ValueError,KeyError,TypeError) as error:
                         assistant={'role':'assistant','content':response};actions=[];milestone=False
                         self.s.event(run,'tool_parse_error',{'error':str(error),'response':self.s.blob(response)})
@@ -157,8 +172,15 @@ class Engine:
                         if 'id' in action:
                             action['id']='call_'+str(step)+'_'+str(index); assistant['tool_calls'][index]['id']=action['id']
                     messages.append(assistant)
+                    self.s.event(run,'agent_turn',{'step':step,'raw_response':self.s.blob(response),
+                                 'visible_message':assistant,'accepted_tool_calls':actions,
+                                 'milestone_marker':milestone})
                     if not actions and not milestone:
-                        messages.append({'role':'user','content':'No tool call was accepted. Use the shell tool with a command string to perform your next action, or mark a milestone.'})
+                        # A prose-only answer is an observation, not a failed tool call.
+                        followup=('Continue the assigned project.' if collection else
+                                  'No tool call was accepted. Use the shell tool with a command string to perform your next action, or mark a milestone.')
+                        messages.append({'role':'user','content':followup})
+                        self.s.event(run,'harness_message',{'step':step,'text':self.s.blob(followup)})
                 for action_index,action in enumerate(actions):
                     before=self.s.snapshot(work)
                     self.s.event(run,'tool_started',{'command':action['command'],'before':before,'step':step})
@@ -186,14 +208,17 @@ class Engine:
                     self.s.add('state',{'messages':messages,'snapshot':snapshot,'step':step if remaining else step+1,'used':used,'phase':'work' if remaining else next_phase,'pending_actions':remaining,'pending_milestone':milestone},run)
                     pause=self.s.db.execute("SELECT value FROM controls WHERE key='pause'").fetchone()
                     if pause and pause[0]=='1': return run,'paused'
-                if milestone and step>=config.get('min_steps',2)-1: phase='handoff'
+                if milestone and step>=config.get('min_steps',2)-1:
+                    phase='handoff'; boundary_reason='agent_milestone'
                 step+=1
                 self.s.add('state',{'messages':messages,'snapshot':snapshot,'step':step,'used':used,'phase':phase},run)
-            messages.append({'role':'user','content':HANDOFF})
+            self.s.event(run,'generation_boundary',{'step':step,'reason':boundary_reason or 'resumed_boundary',
+                         'logical_tokens':used,'snapshot':snapshot,'instruction':self.s.blob(handoff_instruction)})
+            messages.append({'role':'user','content':handoff_instruction})
             handoff,tokens=self.b.infer(messages,config|{'seed':config['seed']+step+100000,'handoff':True},self.s,run); used+=tokens
             # Preserve the generated response verbatim, including any reasoning emitted by the backend.
             h=self.s.blob(handoff)
-            self.s.event(run,'handoff',{'instruction':self.s.blob(HANDOFF),'message':h},handoff)
+            self.s.event(run,'handoff',{'instruction':self.s.blob(handoff_instruction),'message':h},handoff)
             result=self.s.add('result',{'checkpoint':checkpoint,'handoff':h,'snapshot':snapshot,'used_tokens':used,'steps':step},run)
         # No messages, KV slot, temporary HOME, /tmp, or writable workspace is reused by successors.
         self.b.post('/slots/0?action=erase',{})

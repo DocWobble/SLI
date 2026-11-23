@@ -23,5 +23,6 @@
     "sha256": "ca6e9542e9f9e34f28d59e1e335b3629825daf30a4c0b5c1ec9d2f898c061fb6"
   },
   "cache_within_generation": true,
-  "system_prompt_profile": "general"
+  "system_prompt_profile": "general",
+  "collection_protocol": true
 }

@@ -4,8 +4,11 @@ from pathlib import Path
 from .store import Store
 from .backend import Llama
 from .engine import Engine
-from .analysis import events, measure, compare, discovery
-from .interventions import edit, propose
+from .interventions import edit
+
+
+def events(store,run):
+    return [dict(r)|{'body':json.loads(store.read(r['object']))} for r in store.db.execute('SELECT * FROM events WHERE run=? ORDER BY seq',(run,))]
 
 def serve(root,url,port):
     secret=secrets.token_urlsafe(32)
@@ -31,23 +34,9 @@ def serve(root,url,port):
                 if path.path=='/api/exact':
                     from .search import exact
                     return self.send(exact(s,q['q'][0]))
-                if path.path=='/api/semantic':
-                    from .search import semantic
-                    return self.send(semantic(s,q['q'][0]))
                 if path.path=='/api/token-search':
                     from .search import token_search
                     return self.send(token_search(s,json.loads(q['q'][0])))
-                if path.path=='/api/history':
-                    from .search import pattern_history
-                    return self.send(pattern_history(s,q['checkpoint'][0],q['q'][0]))
-                if path.path=='/api/features': return self.send(discovery(s))
-                if path.path=='/api/recurrence':
-                    from .recurrence import candidates
-                    return self.send(candidates(s,limit=max(1,min(100,int(q.get('limit',['40'])[0])))))
-                if path.path=='/api/fuzzy':
-                    from .fuzzy import candidates
-                    return self.send(candidates(s,limit=max(1,min(100,int(q.get('limit',['40'])[0]))),
-                               threshold=float(q.get('threshold',['0.62'])[0])))
                 self.send({'error':'not found'},404)
             except Exception as e: self.send({'error':str(e)},400)
         def do_POST(self):
@@ -68,16 +57,10 @@ def serve(root,url,port):
                     process=subprocess.Popen([sys.executable,'-m','sli.cli','--store',str(s.root),'--url',url,'worker'],stdout=log,stderr=log,start_new_session=True)
                     log.close(); result={'pid':process.pid}
                 elif self.path=='/api/export':
-                    import subprocess,sys,uuid
-                    out=s.root/('export-'+uuid.uuid4().hex+'.tar.gz')
-                    done=subprocess.run([sys.executable,'-m','sli.cli','--store',str(s.root),'export',data['id'],str(out)],capture_output=True,text=True,check=True)
-                    result=json.loads(done.stdout)
-                elif self.path=='/api/adaptive':
-                    import subprocess,sys,uuid
-                    spec=s.root/('adaptive-'+uuid.uuid4().hex+'.json');spec.write_text(json.dumps(data))
-                    log=open(s.root/'adaptive.log','ab')
-                    process=subprocess.Popen([sys.executable,'-m','sli.cli','--store',str(s.root),'--url',url,'adaptive',str(spec)],stdout=log,stderr=log,start_new_session=True)
-                    log.close();result={'pid':process.pid,'spec':str(spec)}
+                    import uuid
+                    from .corpus import export_corpus
+                    out=s.root/('corpus-'+uuid.uuid4().hex+'.tar.gz')
+                    result=export_corpus(s,out,focus=data.get('id'))
                 elif self.path=='/api/input':
                     from .interventions import full_input
                     result=full_input(s,data['checkpoint'],b)
@@ -90,9 +73,6 @@ def serve(root,url,port):
                     value,history=edit(source,data['operations'],b)
                     result=e.branch(data['checkpoint'],'manual',value,seed=data.get('seed'))
                     s.add('intervention',{'source':cp['inherited'],'history':history,'before_tokens':b.tokenize(source,True),'after_tokens':b.tokenize(value,True)},result)
-                elif self.path=='/api/measure': result=measure(s,**data)
-                elif self.path=='/api/compare': result=compare(s,data['groups'])
-                elif self.path=='/api/propose': result=propose(**data)
                 elif self.path=='/api/priority':
                     s.db.execute('UPDATE jobs SET priority=? WHERE id=?',(int(data['priority']),data['id'])); s.db.commit(); result=True
                 elif self.path=='/api/retry':
@@ -117,5 +97,5 @@ def serve(root,url,port):
                 self.send(result)
             except Exception as ex: self.send({'error':str(ex)},400)
         def log_message(self,*args): pass
-    print(f'SLI investigation UI: http://127.0.0.1:{port}',flush=True)
+    print(f'SLI collection UI: http://127.0.0.1:{port}',flush=True)
     ThreadingHTTPServer(('127.0.0.1',port),Handler).serve_forever()
