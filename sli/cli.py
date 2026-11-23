@@ -16,7 +16,7 @@ def main():
     a=sub.add_parser('enqueue'); a.add_argument('checkpoint'); a.add_argument('--priority',type=int,default=0)
     a=sub.add_parser('worker'); a.add_argument('--once',action='store_true')
     a=sub.add_parser('lineage'); a.add_argument('checkpoint'); a.add_argument('--handoffs',type=int,default=12)
-    a=sub.add_parser('branch'); a.add_argument('checkpoint'); a.add_argument('--kind',choices=['original','none','neutral','manual','donor'],default='original'); a.add_argument('--text-file'); a.add_argument('--donor'); a.add_argument('--seed',type=int)
+    a=sub.add_parser('branch'); a.add_argument('checkpoint'); a.add_argument('--kind',choices=['original','none','neutral','manual','donor'],default='original'); a.add_argument('--text-file'); a.add_argument('--donor'); a.add_argument('--workspace-donor'); a.add_argument('--seed',type=int)
     a=sub.add_parser('show'); a.add_argument('id')
     a=sub.add_parser('search'); a.add_argument('query')
     a=sub.add_parser('input'); a.add_argument('checkpoint')
@@ -73,7 +73,7 @@ def main():
                 cp=s.get(checkpoint)['body']; config=cp['config']|{'seed':cp['config']['seed']+1009}
                 checkpoint=e.checkpoint(cp['task'],body['snapshot'],config,r['id'],body['handoff'],generation=cp['generation']+1)
         result=chain
-    elif args.cmd=='branch': result=e.branch(args.checkpoint,args.kind,Path(args.text_file).read_bytes().decode() if args.text_file else None,args.donor,args.seed)
+    elif args.cmd=='branch': result=e.branch(args.checkpoint,args.kind,Path(args.text_file).read_bytes().decode() if args.text_file else None,args.donor,args.seed,args.workspace_donor)
     elif args.cmd=='show':
         from .analysis import events
         result={'record':s.get(args.id),'events':events(s,args.id)}
