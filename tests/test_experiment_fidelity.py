@@ -11,7 +11,7 @@ class ExperimentFidelityTests(unittest.TestCase):
     def test_handoff_provenance_and_legacy_context(self):
         with tempfile.TemporaryDirectory() as directory:
             store = Store(directory)
-            handoff = "Exact inherited notes.\\n\\tα  "
+            handoff = "Exact inherited notes.\n\tα  "
             key = store.blob(handoff)
             cp = {'task': 'Build a local analyzer',
                   'inherited': key,
