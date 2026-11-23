@@ -210,3 +210,47 @@ class TokenInspectorTests(unittest.TestCase):
             second=raw_branch(e,branch,[{'unit':'input_token','start':index+1,'end':index+2,'tokens':[89]}])
             self.assertEqual(full_input(s,second,e.b)['actual_token_ids'][index:index+2],[88,89]);self.assertEqual(len(s.get(second)['body']['input_token_operations']),2)
             with self.assertRaises(ValueError):e.branch(second,'none')
+
+class HardlinkSnapshotTests(unittest.TestCase):
+    def test_aliases_preserve_write_semantics(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp);source=root/'source';destination=root/'destination';source.mkdir();destination.mkdir()
+            (source/'one').write_bytes(b'original');os.link(source/'one',source/'two');s=Store(root/'store');h=s.snapshot(source);s.restore(h,destination)
+            self.assertEqual(os.stat(destination/'one').st_ino,os.stat(destination/'two').st_ino)
+            self.assertEqual(s.snapshot(destination),h)
+            (destination/'two').write_bytes(b'changed');self.assertEqual((destination/'one').read_bytes(),b'changed')
+    def test_external_alias_fails_closed(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp);source=root/'source';source.mkdir();(root/'external').write_bytes(b'data');os.link(root/'external',source/'alias');s=Store(root/'store')
+            with self.assertRaisesRegex(ValueError,'outside the project'):s.snapshot(source)
+
+class AdditionalFilesystemTests(unittest.TestCase):
+    def test_hardlinked_symlinks(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp);source=root/'source';destination=root/'destination';source.mkdir();destination.mkdir();(source/'one').symlink_to('/not-a-host-file');os.link(source/'one',source/'two',follow_symlinks=False)
+            s=Store(root/'store');snapshot=s.snapshot(source);s.restore(snapshot,destination)
+            self.assertEqual(os.lstat(destination/'one').st_ino,os.lstat(destination/'two').st_ino);self.assertEqual(os.readlink(destination/'two'),'/not-a-host-file')
+    def test_non_utf8_filename_and_legacy_envelope(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp);source=root/'source';destination=root/'destination';source.mkdir();destination.mkdir()
+            fd=os.open(os.fsencode(source)+b'/bad-\xff',os.O_WRONLY|os.O_CREAT,0o600);os.write(fd,b'raw\x00bytes');os.close(fd)
+            s=Store(root/'store');snapshot=s.snapshot(source);s.restore(snapshot,destination);self.assertEqual(os.listdir(os.fsencode(destination)),[b'bad-\xff']);self.assertEqual(s.snapshot(destination),snapshot)
+            record=s.add('unicode',{'text':'α\r\n'});r=s.get(record);legacy=json.dumps({'id':record,'kind':r['kind'],'parent':r['parent'],'body':r['body']},ensure_ascii=False,separators=(',',':')).encode();s.db.execute('UPDATE record_checksums SET object=? WHERE id=?',(s.blob(legacy),record));s.db.commit();s.event(record,'file',{'path':'bad-\udcff'},'bad-\udcff');self.assertEqual(s.verify(),'ok')
+
+class ExactSearchTests(unittest.TestCase):
+    def test_no_unicode_or_whitespace_normalization(self):
+        from sli.search import exact
+        with tempfile.TemporaryDirectory() as tmp:
+            s=Store(tmp);value='é\r\n\t α  ';h=s.blob(value);s.event('run','inference_output',{'text':h,'token_ids':[1]},value)
+            self.assertEqual(exact(s,'\r\n\t α  ')[0]['byte_offsets'],[2]);self.assertEqual(exact(s,'e\u0301'),[]);self.assertEqual(exact(s,'É'),[])
+
+class DeletedFileSearchTests(unittest.TestCase):
+    def test_deleted_file_does_not_break_exact_search(self):
+        from sli.search import exact
+        with tempfile.TemporaryDirectory() as tmp:
+            s=Store(tmp);s.event('run','file_change',{'path':'removed.py','before':{'blob':s.blob('prior')},'after':None});h=s.blob('still searchable');s.event('run','inference_output',{'text':h,'token_ids':[1]},'still searchable')
+            self.assertEqual(len(exact(s,'searchable')),1)

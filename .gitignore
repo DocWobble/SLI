@@ -38,3 +38,6 @@ qualification-inspection/
 /verification-final.json
 /version-replay.json
 /discovery-worker.json
+/fidelity-finish-results.json
+/fidelity-export.json
+/discovery-population-fidelity.json

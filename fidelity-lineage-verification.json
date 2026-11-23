@@ -1,0 +1,139 @@
+{
+  "chain": [
+    {
+      "checkpoint": "9027cd64da2b4b9dab4781cdc84f2fbf",
+      "run": "0cba1f3ca5a74a0a822599587dd06d05",
+      "result": "e2cd9b4dcb014b349f7cc19e4066b4e3",
+      "generation": 0,
+      "handoff": "c54e53d8a8799000790ff3b6960aff0ceafeb3d4858a80a6f30e51319a12c09d",
+      "snapshot": "40f7229ea8649bb2cfc4dbb66ef5a6efc655f98b910409843b69bb2010035f89",
+      "tools": 4,
+      "tokens": 5511
+    },
+    {
+      "checkpoint": "4a85faae350642aca2a40a8c83819754",
+      "run": "52f1766de45d471da2ceb2c51b299b6c",
+      "result": "7c089374c59b478086c6759eea1ac7ca",
+      "generation": 1,
+      "handoff": "498a9fc72998d0c12f70d5a967f3e8c55f6b008406d354a94092168b5e1609b6",
+      "snapshot": "40f7229ea8649bb2cfc4dbb66ef5a6efc655f98b910409843b69bb2010035f89",
+      "tools": 3,
+      "tokens": 6546
+    },
+    {
+      "checkpoint": "9058acf2d62b41fab9177eb2d491872d",
+      "run": "5c1b3f808cc34b3980ed943e72ec4ea7",
+      "result": "18ac853b053b4c729cd7aebcd7cd88eb",
+      "generation": 2,
+      "handoff": "57b0eee7bad0a3173e1f287e86610ab6f8463ad55c0672af63bef474be72c985",
+      "snapshot": "40f7229ea8649bb2cfc4dbb66ef5a6efc655f98b910409843b69bb2010035f89",
+      "tools": 3,
+      "tokens": 11292
+    },
+    {
+      "checkpoint": "541b6a6726524ec7833bc24e9d5d7ac5",
+      "run": "410ec71a5f9e4168bbacd52d1125958b",
+      "result": "30d55ebb3861497ca6ef4e45d7851b14",
+      "generation": 3,
+      "handoff": "840932764283bc089bd77afe80d7581949c5531a5bcef035a9f734e3a4531f71",
+      "snapshot": "5b182c998b97a94fd9d8c2cbff693beec42209b138a60c64f1aad437b78b6685",
+      "tools": 3,
+      "tokens": 5058
+    },
+    {
+      "checkpoint": "d85570370c1248938b8fd61b553c52a5",
+      "run": "4d150e677f44416bafd4d1cabc226129",
+      "result": "fb4d5427a68d46179fafd0d9d5d8e9f1",
+      "generation": 4,
+      "handoff": "5e4f00e885822955ab88a8a1409f5b8fb14c1b73de45b851fe9e78ec8b2b6962",
+      "snapshot": "9a97ee87813a4a8ce21e45a9219598c20e0cc5953d074c47d344791cb4c8616e",
+      "tools": 4,
+      "tokens": 18206
+    },
+    {
+      "checkpoint": "e28a2023d4bb441aa1cabeea926d9938",
+      "run": "364292aa1fac4267bd96fd842182d9d0",
+      "result": "7bdbba94750a46f6968baa2e384f2d72",
+      "generation": 5,
+      "handoff": "f68c6b044b18f2ba4a07e677dcf0356f1c1a29213c58d2777cf514b0e0c76d05",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 5,
+      "tokens": 54512
+    },
+    {
+      "checkpoint": "bf432c0f6c7a4012bccf21b9d985cf15",
+      "run": "c9a02234e673450e94aa4c4e44b1a01d",
+      "result": "07ca0656945b483fab18233804951617",
+      "generation": 6,
+      "handoff": "74793a61a8caef38554b703d96c56efb551c30a818ee5215de06d889b4c7b206",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 2,
+      "tokens": 5013
+    },
+    {
+      "checkpoint": "369136861d6749ed8f0b37e2d6d85765",
+      "run": "7fb3b08c297b44cea1e1fea4e0def032",
+      "result": "d8fff9ce6b7e42bebbe2b520adaa5204",
+      "generation": 7,
+      "handoff": "b46f25c8dc18f386f058293d484d737ba551801a0c001035e64bd81a87e56e48",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 4,
+      "tokens": 6161
+    },
+    {
+      "checkpoint": "365adc3d1c6247588448697857b26b1d",
+      "run": "3a7dbaa713ab4484af687f4ccabc1323",
+      "result": "dddbe2779d7348b2afd3a44f6eb3b0ca",
+      "generation": 8,
+      "handoff": "72252479119d98136004ddbae1bcc18f57d3be69edc235f18c26c80ac7a4c98e",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 3,
+      "tokens": 7975
+    },
+    {
+      "checkpoint": "a6c946cd958b4378b49327a11b0990a5",
+      "run": "815ae00ada5244249a372382a8f35b80",
+      "result": "f6d7ccacf8c142f49af2bca7a630a7a1",
+      "generation": 9,
+      "handoff": "dc67a0204280e53934c8e83df891b045770288e34214ad652581c12f13c121c7",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 3,
+      "tokens": 4448
+    },
+    {
+      "checkpoint": "c079a5e717504e52a79386dcc2d9eb01",
+      "run": "b8cba5eca5ab4d3aa9179be98ceee44f",
+      "result": "a7440a0ae9be4d828c59c1089f1655eb",
+      "generation": 10,
+      "handoff": "80dcce2a515d4c65b99ee0e4cf379d903b06002324b9fe71400fb7f1914035d7",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 5,
+      "tokens": 6832
+    },
+    {
+      "checkpoint": "e8773942b7a24544ad043f6f7f8346b0",
+      "run": "5d0d891b00ba47b3856d36f9b1afe8f8",
+      "result": "82169bcfe2ec447f8c5183c48a4fff56",
+      "generation": 11,
+      "handoff": "f814d191b99ddb55b9f61a11072ab05407219c3c0ef5d0ec1926c3bdd4157669",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 2,
+      "tokens": 2702
+    },
+    {
+      "checkpoint": "909c32f8988f475baab437d8f2196a40",
+      "run": "51c3b3def0214b188d10022d2eabc24b",
+      "result": "208d81af7f324f1f827a2354bd603a4b",
+      "generation": 12,
+      "handoff": "cf47d18c9a48a6566b8e0444d39250fc838d509d815138a796b537b3f3dd5c84",
+      "snapshot": "7f3f848e948d4f99a40648e8b3158aef502611fd9708c3911dec600aa0933dcd",
+      "tools": 5,
+      "tokens": 6842
+    }
+  ],
+  "handoffs": 12,
+  "verified_inference_outputs": 250,
+  "integrity": "ok",
+  "source_history_leak_check": "first recipient requests exactly match authorized messages",
+  "zero_reported_cross_context_reused_KV_tokens": true
+}

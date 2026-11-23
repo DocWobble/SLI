@@ -28,6 +28,9 @@ def serve(root,url,port):
                 if path.path=='/api/events': return self.send(events(s,q['run'][0]))
                 if path.path=='/api/blob': return self.send(s.read(q['id'][0]),kind='application/octet-stream')
                 if path.path=='/api/search': return self.send([dict(r) for r in s.db.execute('SELECT * FROM search WHERE search MATCH ?',(q['q'][0],))])
+                if path.path=='/api/exact':
+                    from .search import exact
+                    return self.send(exact(s,q['q'][0]))
                 if path.path=='/api/semantic':
                     from .search import semantic
                     return self.send(semantic(s,q['q'][0]))

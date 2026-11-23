@@ -22,7 +22,7 @@ Open <http://127.0.0.1:8787>. Select a checkpoint to inspect inherited text, tok
 
 The ancestry cards link parents and children; runs expose inference inputs, responses and raw evidence links. Result records expose exact handoffs. **Set comparison A**, select another record, and **Compare selected with A** compares transcripts or handoffs and file snapshots. Text diffing is a display operation and never changes archival bytes.
 
-Search supports SQLite full-text syntax, exact token-ID subsequences, CPU TF-IDF/SVD latent lexical retrieval, and ancestral regex expression histories. The latter reports matches and non-matches of a chosen expression; it does not establish whether a concept was absent. Latent retrieval needs the optional `scikit-learn` package, already installed on this workstation. It is not an embedding model or a scientific classifier.
+Search supports literal source-byte matching without case/Unicode/whitespace normalization, SQLite full-text syntax, exact token-ID subsequences, CPU TF-IDF/SVD latent lexical retrieval, and ancestral regex expression histories. The latter reports matches and non-matches of a chosen expression; it does not establish whether a concept was absent. Latent retrieval needs the optional `scikit-learn` package, already installed on this workstation. It is not an embedding model or a scientific classifier.
 
 **Export selected evidence** writes an archive path into the result panel. Exports include the complete store, including donor dependencies, immutable objects, SQLite backup, source code, and a focus ID. Model weights remain external and are identified by their exact hash and publisher revision. Exports may include other investigations in the same store; review them before sharing.
 
@@ -92,7 +92,7 @@ The backend's detokenized display is for inspection; the actual token array is a
 
 ## Measurements and adaptive campaigns
 
-Measurements reference evidence; an incomplete execution returns `null`, not a negative result. A complete execution with no regex match returns zero. Sources include command, stdout, stderr, exit code, final file, generated text, manual labels, and a sandboxed evaluator. Generated text measurements describe statements, not observed actions. Prefer commands, files, tool results, or an evaluator when measuring behavior.
+Measurements reference evidence; an incomplete execution returns `null`, not a negative result. A complete execution with no regex match returns zero. Sources include command, stdout, stderr, exit code, regular-file snapshot contents (including hard links), generated text, manual labels, and a sandboxed evaluator. Use an evaluator when the outcome depends on following symlinks, inspecting metadata, or checking program behavior. Generated text measurements describe statements, not observed actions. Prefer commands, files, tool results, or an evaluator when measuring behavior.
 
 ```json
 {"source":"command","pattern":"python3.*unittest","mode":"binary"}
@@ -141,6 +141,8 @@ Each generation starts by explicitly erasing the dedicated slot, with one slot, 
 The original acceptance lineage used the more conservative `cache_within_generation:false` setting, clearing before every request. Its archived controller and settings are retained for faithful replay. Current discovery settings allow longer work intervals (4–16 calls, with earlier milestones/context limits) and within-generation caching to reduce repeated processing.
 
 Fresh recipient inputs contain only system instruction, assignment and authorized inherited message. Their workspace comes from the exact checkpoint, including file modes, access/modification times and extended attributes. Unix change/creation times are recreated by the kernel rather than restored. No prior conversation, temporary HOME, temporary filesystem, writable runtime, or agent process survives the boundary.
+
+Project snapshots preserve hard links (including linked symlinks), symlink targets, permissions, timestamps, extended attributes and arbitrary filename bytes. A link group that extends outside the project is rejected. Structured JSON may escape Unicode or filesystem surrogate characters; original transmitted text and file bytes remain separate, unchanged blobs.
 
 The frozen Bubblewrap runtime is read-only. Only `/work` is persistent and writable. PID, network and other namespaces are separate; the tools cannot see controller paths, results, other lineages, the inference socket or host user files. Processes have CPU, address-space, output-file and descriptor limits. The process-count limit is a bounded allowance over the current real-UID thread count because Linux's limit includes host threads; it is not a per-cgroup process quota. Bubblewrap is a Linux namespace boundary, not a VM or protection against kernel vulnerabilities.
 

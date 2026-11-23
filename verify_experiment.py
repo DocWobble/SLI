@@ -3,8 +3,8 @@ import json
 from sli.store import Store
 from sli.engine import SYSTEM
 
-def verify(store='pilot-v1'):
- s=Store(store);ids=json.load(open('pilot-v1-identities.json'));first=ids['series']['job'];chain=[];job=first
+def verify(store='pilot-v1',identities_file='pilot-v1-identities.json'):
+ s=Store(store);ids=json.load(open(identities_file));first=ids['series']['job'];chain=[];job=first
  while job:
   row=s.db.execute('SELECT * FROM jobs WHERE id=?',(job,)).fetchone()
   if row['status']!='done':raise ValueError('Natural job is not done: '+row['id']+' '+row['status'])

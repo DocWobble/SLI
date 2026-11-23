@@ -117,7 +117,7 @@ class Engine:
                         if old.get(name)!=new.get(name):
                             entry=new.get(name,{})
                             content=self.s.read(entry['blob']) if 'blob' in entry else b''
-                            self.s.event(run,'file_change',{'path':name,'before':old.get(name),'after':new.get(name)},name+'\n'+content.decode('utf-8','replace'))
+                            self.s.event(run,'file_change',{'path':name,'before':old.get(name),'after':new.get(name)},name+'\n'+json.dumps(entry,ensure_ascii=True)+'\n'+content.decode('utf-8','replace'))
                     def visible_output(data):
                         cap=config.get('tool_output_bytes',8192)
                         if len(data)<=cap: return data.decode('utf-8','replace')

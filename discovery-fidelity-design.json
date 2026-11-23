@@ -1,0 +1,12 @@
+{
+  "projects": [
+    "tracework",
+    "planner",
+    "datacheck",
+    "simulator"
+  ],
+  "lineages_per_project": 4,
+  "handoffs_per_lineage": 12,
+  "seed": 732438,
+  "note": "Initial discovery budget only; investigation may preempt it at any point. Roots share identical project snapshots within each project."
+}

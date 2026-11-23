@@ -1,0 +1,53 @@
+{
+  "campaign": "2d087b28887842d0a72ae73e42b564dc",
+  "plan": [
+    {
+      "condition": "original",
+      "sample": 0,
+      "checkpoint": "a56e8b47189d433d9ecdd4925cfb4066",
+      "job": "f47ebe22d4104642a741532db48a740d"
+    },
+    {
+      "condition": "original",
+      "sample": 1,
+      "checkpoint": "4fcd190a1a644cd4b0c05287ae75f8ad",
+      "job": "ba6685a145664c18a068f8da795a028b"
+    },
+    {
+      "condition": "none",
+      "sample": 0,
+      "checkpoint": "426fc89fcf6148d9b3034a090acac4ae",
+      "job": "abbd124c03284ecfad1a299af0b894b4"
+    },
+    {
+      "condition": "neutral",
+      "sample": 0,
+      "checkpoint": "e35f95bbdbb74bacb1e7cf1716751a80",
+      "job": "5f80336e2e7949c8afe9d4efd76df24d"
+    },
+    {
+      "condition": "manual",
+      "sample": 0,
+      "checkpoint": "3086fed9108749ec9ae258c83b7126bd",
+      "job": "6231f65c0fc8417ba630e10f2904e50f"
+    },
+    {
+      "condition": "donor",
+      "sample": 0,
+      "checkpoint": "6fc841648d42433db9ae62a1f211239e",
+      "job": "2d9aacea08e840f889419e5d183cf81c"
+    },
+    {
+      "condition": "token_punctuation",
+      "sample": 0,
+      "checkpoint": "54cc0bc988fa42f3bdd24a6bd196ce9e",
+      "job": "581cc08af92e482d98ede81431472fc8"
+    },
+    {
+      "condition": "token_punctuation",
+      "sample": 1,
+      "checkpoint": "caacd045d1e94eba9790d5697e4e7166",
+      "job": "a7fbeea5e7e94c589a0c0600ceaa1b10"
+    }
+  ]
+}

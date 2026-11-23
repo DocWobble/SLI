@@ -38,3 +38,19 @@ def pattern_history(store,checkpoint,pattern):
             chain.append({'checkpoint':current,'generation':b['generation'],'condition':b['condition'],'handoff_matches':[{'start':m.start(),'end':m.end(),'text':m.group()} for m in re.finditer(pattern,text)],'inherited':b.get('inherited'),'snapshot':b['snapshot']})
         current=record['parent']
     return list(reversed(chain))
+
+def exact(store,text):
+    """Literal UTF-8 source-byte search; no case, whitespace or Unicode normalization."""
+    needle=text.encode('utf-8')
+    if not needle:raise ValueError('An exact query must not be empty')
+    result=[]
+    for row in store.db.execute('SELECT * FROM events ORDER BY seq'):
+        body=json.loads(store.read(row['object']));references=[]
+        for field in {'inference_input':['prompt_utf8','actual_prompt_detokenized'],'inference_output':['text'],'handoff':['message'],'tool':['stdout','stderr']}.get(row['kind'],[]):
+            if body.get(field):references.append((field,body[field]))
+        if row['kind']=='file_change' and (body.get('after') or {}).get('blob'):references.append(('file',body['after']['blob']))
+        for field,h in references:
+            data=store.read(h);positions=[];start=0
+            while (position:=data.find(needle,start))>=0:positions.append(position);start=position+1
+            if positions:result.append({'run':row['run'],'event':row['seq'],'kind':row['kind'],'field':field,'blob':h,'byte_offsets':positions})
+    return result

@@ -2,7 +2,7 @@ import hashlib, json, os, sqlite3, uuid, base64
 from pathlib import Path
 
 def packed(x):
-    return json.dumps(x, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return json.dumps(x, ensure_ascii=True, separators=(',', ':')).encode('utf-8')
 
 class Store:
     def __init__(self, root):
@@ -45,31 +45,47 @@ class Store:
     def event(self,run,kind,body,text=None):
         h=self.blob(packed(body))
         self.db.execute('INSERT INTO events(run,kind,object) VALUES(?,?,?)',(run,kind,h))
-        if text is not None: self.db.execute('INSERT INTO search VALUES(?,?,?)',(run,kind,text))
+        if text is not None: self.db.execute('INSERT INTO search VALUES(?,?,?)',(run,kind,text.encode('utf-8','backslashreplace').decode('utf-8')))
         self.db.commit(); return h
     def snapshot(self,path):
-        result={}
+        result={}; inodes={}; link_counts={}
         for p in [Path(path),*sorted(Path(path).rglob('*'))]:
             name=str(p.relative_to(path)); stat=p.lstat()
             metadata={'mode':stat.st_mode & 0o7777,'mtime_ns':stat.st_mtime_ns,'atime_ns':stat.st_atime_ns}
-            if p.is_symlink(): result[name]=metadata|{'symlink':os.readlink(p)}
+            if p.is_symlink():
+                identity=(stat.st_dev,stat.st_ino);link_counts.setdefault(identity,[]).append(name);metadata['nlink']=stat.st_nlink
+                target=os.readlink(p);os.utime(p,ns=(stat.st_atime_ns,stat.st_mtime_ns),follow_symlinks=False)
+                result[name]=metadata|{'symlink':target}
+                if identity in inodes: result[name]['hardlink']=inodes[identity]
+                else: inodes[identity]=name
             elif p.is_file():
-                fd=os.open(p,os.O_RDONLY|getattr(os,'O_NOATIME',0))
-                with os.fdopen(fd,'rb') as stream: data=stream.read()
-                result[name]=metadata|{'blob':self.blob(data)}
+                identity=(stat.st_dev,stat.st_ino);link_counts.setdefault(identity,[]).append(name)
+                metadata['nlink']=stat.st_nlink
+                if identity in inodes:
+                    first=inodes[identity];result[name]=metadata|{'blob':result[first]['blob'],'hardlink':first}
+                else:
+                    inodes[identity]=name;fd=os.open(p,os.O_RDONLY|getattr(os,'O_NOATIME',0))
+                    with os.fdopen(fd,'rb') as stream: data=stream.read()
+                    result[name]=metadata|{'blob':self.blob(data)}
             elif p.is_dir(): result[name]=metadata|{'directory':True}
             else: raise ValueError('Unsupported filesystem object: '+name)
             attrs={key:base64.b64encode(os.getxattr(p,key,follow_symlinks=False)).decode() for key in os.listxattr(p,follow_symlinks=False)}
             if attrs: result[name]['xattrs']=attrs
+        for identity,names in link_counts.items():
+            if result[names[0]]['nlink']!=len(names): raise ValueError('A hard link extends outside the project: '+names[0])
         return self.blob(packed(result))
     def restore(self,h,path):
         base=Path(path).resolve(); manifest=json.loads(self.read(h))
         for name,entry in manifest.items():
             p=base/name
             if not p.resolve().is_relative_to(base): raise ValueError('Invalid snapshot path')
-            if 'symlink' in entry:
-                p.parent.mkdir(parents=True,exist_ok=True); p.symlink_to(entry['symlink']); continue
-            if entry.get('directory'): p.mkdir(parents=True,exist_ok=True)
+            if 'hardlink' in entry:
+                target=base/entry['hardlink']
+                if not target.parent.resolve().is_relative_to(base) or not (target.is_file() or target.is_symlink()): raise ValueError('Invalid hard-link target')
+                p.parent.mkdir(parents=True,exist_ok=True);os.link(target,p,follow_symlinks=False)
+            elif 'symlink' in entry:
+                p.parent.mkdir(parents=True,exist_ok=True); p.symlink_to(entry['symlink'])
+            elif entry.get('directory'): p.mkdir(parents=True,exist_ok=True)
             else: p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(self.read(entry['blob']))
         for name,entry in sorted(manifest.items(),key=lambda item:len(Path(item[0]).parts),reverse=True):
             p=base/name
@@ -79,7 +95,7 @@ class Store:
     def verify(self):
         for row in self.db.execute('SELECT records.*,record_checksums.object FROM records JOIN record_checksums ON records.id=record_checksums.id'):
             expected=packed({'id':row['id'],'kind':row['kind'],'parent':row['parent'],'body':json.loads(row['body'])})
-            if self.read(row['object'])!=expected: raise ValueError('Record integrity failure: '+row['id'])
+            if packed(json.loads(self.read(row['object'])))!=expected: raise ValueError('Record integrity failure: '+row['id'])
         for p in (self.root/'objects').iterdir():
             if len(p.name)==64 and all(c in '0123456789abcdef' for c in p.name): self.read(p.name)
         return self.db.execute('PRAGMA integrity_check').fetchone()[0]

@@ -1,0 +1,10 @@
+{
+  "generations": 13,
+  "handoffs": 12,
+  "tool_actions": 46,
+  "verbatim_handoffs": true,
+  "first_tool_snapshots_exact": true,
+  "token_replacement_exact": true,
+  "fixed_replay_snapshots": true,
+  "store_integrity": "ok"
+}

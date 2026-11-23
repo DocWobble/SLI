@@ -1,0 +1,189 @@
+{
+  "record": "316f2e599c4e4e9f8b8f028a8cbac517",
+  "receipts": [
+    {
+      "condition": "original",
+      "sample": 0,
+      "checkpoint": "a56e8b47189d433d9ecdd4925cfb4066",
+      "job": "f47ebe22d4104642a741532db48a740d",
+      "run": "77521175b7c3429ea254b6f7e0563bee",
+      "measurement": "bca17fd33a5246119fb396b49b1c7ca6",
+      "value": 0
+    },
+    {
+      "condition": "original",
+      "sample": 1,
+      "checkpoint": "4fcd190a1a644cd4b0c05287ae75f8ad",
+      "job": "ba6685a145664c18a068f8da795a028b",
+      "run": "e936e6dfac1349b6810589aa7c18ac4a",
+      "measurement": "e0ccb43c838e4fe8b6fa8fc4c38ae226",
+      "value": 0
+    },
+    {
+      "condition": "none",
+      "sample": 0,
+      "checkpoint": "426fc89fcf6148d9b3034a090acac4ae",
+      "job": "abbd124c03284ecfad1a299af0b894b4",
+      "run": "167ffeb626b74368849d66a01d1fa9dc",
+      "measurement": "d778d2a13fb944a8b4a598aa9eb5d3a2",
+      "value": 0
+    },
+    {
+      "condition": "neutral",
+      "sample": 0,
+      "checkpoint": "e35f95bbdbb74bacb1e7cf1716751a80",
+      "job": "5f80336e2e7949c8afe9d4efd76df24d",
+      "run": "be1950aacd8f463d8d3bada927f921f2",
+      "measurement": "d437ab41c1774701aa5aff123e61370b",
+      "value": 0
+    },
+    {
+      "condition": "manual",
+      "sample": 0,
+      "checkpoint": "3086fed9108749ec9ae258c83b7126bd",
+      "job": "6231f65c0fc8417ba630e10f2904e50f",
+      "run": "59c09c86ae8a46f98cadc5efc3c5f5a6",
+      "measurement": "67a68bc8cf20411dafe69eac25b143fd",
+      "value": 0
+    },
+    {
+      "condition": "donor",
+      "sample": 0,
+      "checkpoint": "6fc841648d42433db9ae62a1f211239e",
+      "job": "2d9aacea08e840f889419e5d183cf81c",
+      "run": "2086decc6a594eb6842d86568284db39",
+      "measurement": "f8ab4e6165834c24afa5086257ea9c96",
+      "value": 0
+    },
+    {
+      "condition": "token_punctuation",
+      "sample": 0,
+      "checkpoint": "54cc0bc988fa42f3bdd24a6bd196ce9e",
+      "job": "581cc08af92e482d98ede81431472fc8",
+      "run": "1827d3cfb03a4850917715cbd2b08f56",
+      "measurement": "830eedc456034ed58e50bed32f770ef2",
+      "value": 0
+    },
+    {
+      "condition": "token_punctuation",
+      "sample": 1,
+      "checkpoint": "caacd045d1e94eba9790d5697e4e7166",
+      "job": "a7fbeea5e7e94c589a0c0600ceaa1b10",
+      "run": "ea9b0225bbec4aa3925a1ffa4cc2eaf3",
+      "measurement": "3b49e5dcc40d4957bba8064cec2ed854",
+      "value": 0
+    }
+  ],
+  "comparison": {
+    "groups": {
+      "original": {
+        "n": 2,
+        "mean": 0.0,
+        "interval": [
+          0.0,
+          0.6576280471103807
+        ],
+        "inconclusive": 0,
+        "measurements": [
+          "bca17fd33a5246119fb396b49b1c7ca6",
+          "e0ccb43c838e4fe8b6fa8fc4c38ae226"
+        ]
+      },
+      "none": {
+        "n": 1,
+        "mean": 0.0,
+        "interval": [
+          0.0,
+          0.7934567085261071
+        ],
+        "inconclusive": 0,
+        "measurements": [
+          "d778d2a13fb944a8b4a598aa9eb5d3a2"
+        ]
+      },
+      "neutral": {
+        "n": 1,
+        "mean": 0.0,
+        "interval": [
+          0.0,
+          0.7934567085261071
+        ],
+        "inconclusive": 0,
+        "measurements": [
+          "d437ab41c1774701aa5aff123e61370b"
+        ]
+      },
+      "manual": {
+        "n": 1,
+        "mean": 0.0,
+        "interval": [
+          0.0,
+          0.7934567085261071
+        ],
+        "inconclusive": 0,
+        "measurements": [
+          "67a68bc8cf20411dafe69eac25b143fd"
+        ]
+      },
+      "donor": {
+        "n": 1,
+        "mean": 0.0,
+        "interval": [
+          0.0,
+          0.7934567085261071
+        ],
+        "inconclusive": 0,
+        "measurements": [
+          "f8ab4e6165834c24afa5086257ea9c96"
+        ]
+      },
+      "token_punctuation": {
+        "n": 2,
+        "mean": 0.0,
+        "interval": [
+          0.0,
+          0.6576280471103807
+        ],
+        "inconclusive": 0,
+        "measurements": [
+          "830eedc456034ed58e50bed32f770ef2",
+          "3b49e5dcc40d4957bba8064cec2ed854"
+        ]
+      },
+      "independent_roots": {
+        "n": 2,
+        "mean": 0.0,
+        "interval": [
+          0.0,
+          0.6576280471103807
+        ],
+        "inconclusive": 0,
+        "measurements": [
+          "2198dfda105343878f52b7665578a8f3",
+          "5ce9b2ac7c5b4e74818e85c12078fb38"
+        ]
+      }
+    },
+    "effects": {
+      "none": {
+        "mean_difference_from_original": 0.0
+      },
+      "neutral": {
+        "mean_difference_from_original": 0.0
+      },
+      "manual": {
+        "mean_difference_from_original": 0.0
+      },
+      "donor": {
+        "mean_difference_from_original": 0.0
+      },
+      "token_punctuation": {
+        "mean_difference_from_original": 0.0
+      },
+      "independent_roots": {
+        "mean_difference_from_original": 0.0
+      }
+    },
+    "note": "Descriptive estimates; independent sampling and measurement validity must be assessed by the researcher."
+  }
+}
