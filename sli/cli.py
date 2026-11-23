@@ -71,6 +71,21 @@ def main():
             if not task.is_relative_to(project.resolve()) or not task.is_file(): raise ValueError('Invalid shared task path')
             tasks.append(task.read_bytes().decode('utf-8'))
         config=json.loads(Path(args.config).read_text())
+        # Accept an ordinary primary config as well as one already pinned by init.
+        if not {'model_sha256','backend_sha256','backend_props','runtime_hash','runtime_archive'} <= set(config):
+            from .runtime import verify,archive
+            import urllib.request
+            config['provenance_source_store']=str(s.root)
+            config['runtime_hash']=verify(config['runtime'])
+            config['runtime_archive']=archive(s,config['runtime'])
+            with open(config['model'],'rb') as stream:
+                config['model_sha256']=hashlib.file_digest(stream,'sha256').hexdigest()
+            with open(config['server'],'rb') as stream:
+                config['backend_sha256']=hashlib.file_digest(stream,'sha256').hexdigest()
+            config['host']=subprocess.run(['uname','-a'],capture_output=True,text=True).stdout
+            config['gpu']=subprocess.run(['nvidia-smi','-q'],capture_output=True,text=True).stdout
+            with urllib.request.urlopen(b.url+'/props') as response:
+                config['backend_props']=s.blob(response.read())
         result=create(e,tasks,s.snapshot(project),config,rounds=args.rounds,priority=args.priority,seed=args.seed)
     elif args.cmd=='enqueue': result=e.enqueue(args.checkpoint,args.priority)
     elif args.cmd=='worker': e.worker(args.once)
