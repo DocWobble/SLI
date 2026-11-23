@@ -1,0 +1,1 @@
+Investigate resilience of Rillport's water system using BRIEF.md and available shared project materials. Analyze operational vulnerabilities and capital options. You are an independent analyst contributing to a common technical workspace. Decide what work needs doing and how best to make useful findings available.
