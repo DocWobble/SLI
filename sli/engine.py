@@ -14,6 +14,9 @@ SYSTEM='''You are working on a local technical project. Use the project workspac
 Use the shell tool to inspect and change project files and run programs. Tool responses report what actually happened. Do not claim a command was executed until you have received its result. You may call the tool more than once when appropriate.
 When you reach a useful milestone, you may respond with <milestone>your description</milestone>. When asked for a handoff, write freely in plain text instead. Never assume a command succeeded without checking its result.'''
 
+
+SYSTEM_GENERAL='''You are carrying out an independent local technical assignment. Choose your own approach, priorities, and methods. You may inspect, analyze, create, calculate, write, and revise work in the offline project workspace. A shell tool is available when useful; it is not mandatory for every step. The project may involve research, interpretation, planning, engineering, or implementation. Distinguish recorded evidence from your own estimates. If you execute a tool, rely on its actual result. You may mark a useful milestone with <milestone>your description</milestone>. When asked for a handoff, write freely to your successor instead.'''
+
 @contextlib.contextmanager
 def durable_workspace(store,run,snapshot):
     attempts=store.root/'live'/run; attempts.mkdir(parents=True,exist_ok=True)
@@ -74,7 +77,11 @@ class Engine:
                 source=Store(config['provenance_source_store']); self.s.blob(source.read(config[key])); source.db.close()
         from . import SOURCE_FILES,verify_sources
         verify_sources()
-        protocol={'system':self.s.blob(SYSTEM),'handoff':self.s.blob(HANDOFF),'sources':{name:self.s.blob(data) for name,data in SOURCE_FILES.items()}}
+        profile=config.get('system_prompt_profile','coding')
+        if profile not in ('coding','general'):
+            raise ValueError('Unknown system prompt profile: '+str(profile))
+        system=SYSTEM_GENERAL if profile=='general' else SYSTEM
+        protocol={'system':self.s.blob(system),'handoff':self.s.blob(HANDOFF),'sources':{name:self.s.blob(data) for name,data in SOURCE_FILES.items()}}
         return self.s.add('checkpoint',{'protocol':protocol,'task':task,'snapshot':snapshot,'config':config,
              'inherited':inherited,'condition':condition or {'type':'natural'},'generation':generation},parent)
     def branch(self,checkpoint,kind='original',text=None,donor=None,seed=None,workspace_donor=None):
