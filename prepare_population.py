@@ -9,6 +9,17 @@ from sli.scheduling import series
 def main():
  p=argparse.ArgumentParser();p.add_argument('config',help='Pinned configuration copied from a registered checkpoint');p.add_argument('--store',default='discovery-data');p.add_argument('--design',default='discovery.json');a=p.parse_args()
  s=Store(a.store);e=Engine(s,Llama());cfg=json.load(open(a.config));design=json.load(open(a.design));rng=random.Random(design['seed'])
+ if not {'model_sha256','backend_sha256','backend_props','runtime_hash','runtime_archive'} <= set(cfg):
+  import hashlib,subprocess,urllib.request
+  from sli.runtime import verify,archive
+  cfg['provenance_source_store']=str(s.root)
+  cfg['runtime_hash']=verify(cfg['runtime'])
+  cfg['runtime_archive']=archive(s,cfg['runtime'])
+  with open(cfg['model'],'rb') as stream:cfg['model_sha256']=hashlib.file_digest(stream,'sha256').hexdigest()
+  with open(cfg['server'],'rb') as stream:cfg['backend_sha256']=hashlib.file_digest(stream,'sha256').hexdigest()
+  cfg['host']=subprocess.run(['uname','-a'],capture_output=True,text=True).stdout
+  cfg['gpu']=subprocess.run(['nvidia-smi','-q'],capture_output=True,text=True).stdout
+  with urllib.request.urlopen(e.b.url+'/props') as response:cfg['backend_props']=s.blob(response.read())
  population=s.add('population',{'design':design,'config':cfg});roots=[]
  for name in design['projects']:
   project=Path(__file__).parent/'projects'/name;snapshot=s.snapshot(project);task=(project/'ASSIGNMENT.md').read_bytes().decode()
