@@ -28,7 +28,9 @@ the same idle/progress checks itself and never starts inference at login. The
 CPU-only UI service remains independent. Full process logs are retained in
 `pilot-v1/foreground-model.log` and `pilot-v1/foreground-worker.log`.
 
-# SLI — local autonomous agent lineage instrument
+## SLI — local autonomous agent lineage instrument
+
+**Collection is not analysis.** The live experiment records every observation and follows the explicit experiment schedule. It does not screen, score, classify, or prioritize observations according to a hypothesis. Investigators work on a separate exported corpus. They decide what to study and explicitly schedule any follow-up experiments.
 
 SLI generates ordinary technical work across fresh model contexts, preserves the evidence, and replays a successor with changed inherited information. It does not decide that a recurring behavior is inherited or that a finding is publishable.
 
@@ -52,11 +54,11 @@ Open <http://127.0.0.1:8787>. Select a checkpoint to inspect inherited text, tok
 
 The ancestry cards link parents and children; runs expose inference inputs, responses and raw evidence links. Result records expose exact handoffs. **Set comparison A**, select another record, and **Compare selected with A** compares transcripts or handoffs and file snapshots. Text diffing is a display operation and never changes archival bytes.
 
-The CPU-only **Find literal recurrences** control (or `python3 -m sli.cli --store my-study recurrence`) nominates rare exact phrases that return after a generational gap in handoffs, generated model outputs, shell commands, or changes to project files. The separate **Find reworded concepts** control uses CPU TF-IDF/SVD similarity to nominate related passages that reappear after an apparent gap. CLI: `python3 -m sli.cli --store my-study fuzzy --limit 40 --threshold 0.62`. Optionally pass `--encoder-path /existing/local/sentence-transformer` for better semantic sensitivity using an installed CPU sentence-transformers model, without downloading one. These detectors produce inspectable candidate checkpoints and snippets, never an assertion that the intervening agent lacked the idea or that inheritance occurred. Nontextual behavior and deep paraphrases can still be missed. Replay interventions and behavioral measurements remain necessary.
+The collector offers raw evidence inspection, literal search, and manually requested replay. Optional recurrence and similarity tools are no longer part of its UI or execution path. They remain available only as separate read-only investigator utilities on an extracted evidence archive; they are not required to use SLI.
 
-Search supports literal source-byte matching without case/Unicode/whitespace normalization, SQLite full-text syntax, exact token-ID subsequences, CPU TF-IDF/SVD latent lexical retrieval, and ancestral regex expression histories. The latter reports matches and non-matches of a chosen expression; it does not establish whether a concept was absent. Latent retrieval needs the optional `scikit-learn` package, already installed on this workstation. It is not an embedding model or a scientific classifier.
+Raw search supports literal source-byte matching, full-text indexing and exact token-ID subsequences. Indexing is for locating evidence, not for deciding which evidence is retained. The raw object bytes are authoritative.
 
-**Export selected evidence** writes an archive path into the result panel. Exports include the complete store, including donor dependencies, immutable objects, SQLite backup, source code, and a focus ID. Model weights remain external and are identified by their exact hash and publisher revision. Exports may include other investigations in the same store; review them before sharing.
+**Export complete corpus** archives the entire store without selecting a candidate, including every committed record and event, all original object bytes, queue and population state, event timestamps, available interrupted workspaces and tool spools, and controller source/logs. Stop the collection worker first. The SQLite backup is accompanied by unfiltered JSONL indexes for external analysis. Model weights and backend binaries remain external and identified by the archived configuration. Archives may contain arbitrary agent-authored files; treat them as untrusted data, not executable software.
 
 ## Prepare a different project
 
@@ -77,7 +79,7 @@ python3 -m sli.cli --store my-study restore-code CHECKPOINT_ID recovered-control
 
 Run the printed command from that directory when manually using the archived version. Retain or restore the matching backend and runtime as well; recorded paths identify the original local installation. The runtime tarball is archived as `config.runtime_archive`; it contains a `runtime/` directory and can be restored from the corresponding object. Weights and backend binary/library installations are external prerequisites, not downloaded during replay.
 
-The initial population design is `discovery.json`: four projects, four independent roots per project, twelve handoffs per root. `prepare_population.py PINNED_CONFIG --store discovery-data` creates and queues it without consuming inference. Root snapshots are identical within each project and seeds are drawn from the stored design seed. It is a budget, not a prerequisite for investigating a candidate. Raise replay priorities to preempt natural work between generations.
+The initial population design is `discovery.json`: four projects, four independent roots per project, twelve handoffs per root. `prepare_population.py PINNED_CONFIG --store discovery-data` creates and queues it without consuming inference. Root snapshots are identical within each project and seeds are drawn from the stored design seed. It is a collection budget, not a detection threshold. New configurations use `collection_protocol: true`: prose is a valid response, shell examples are not executed unless submitted through a native tool call, handoff instructions are free-form, and the reason each generation ends is recorded. Existing checkpoints retain their archived controller source and protocol. Manually requested follow-up jobs remain separate from the predefined natural schedule.
 
 ## Experiment fidelity: handoff authority and files
 
@@ -180,49 +182,36 @@ python3 -m sli.cli --store pilot-v1 edit CHECKPOINT_ID operations.json --seed 10
 
 The backend's detokenized display is for inspection; the actual token array is authoritative for raw token interventions. The inspector shows both original and actual IDs, and raw edits can be stacked. Unknown standalone token pieces are marked as display-only when their original bytes are unavailable. Create whole-message substitution controls from the unmodified source checkpoint; the controller rejects combining them with preexisting raw input edits whose locations might overlap or shift.
 
-## Measurements and adaptive campaigns
+## Complete corpus export and independent analysis
 
-Measurements reference evidence; an incomplete execution returns `null`, not a negative result. A complete execution with no regex match returns zero. Sources include command, stdout, stderr, exit code, regular-file snapshot contents (including hard links), generated text, manual labels, and a sandboxed evaluator. Use an evaluator when the outcome depends on following symlinks, inspecting metadata, or checking program behavior. Generated text measurements describe statements, not observed actions. Prefer commands, files, tool results, or an evaluator when measuring behavior.
-
-```json
-{"source":"command","pattern":"python3.*unittest","mode":"binary"}
-```
-
-`mode: "count"` counts matches. A manual measurement can record `value: null`, a reason, and evidence IDs. For richer candidate-specific outcomes, use:
-
-```json
-{"source":"evaluator","command":"python3 evaluate_candidate.py","timeout":30}
-```
-
-The evaluator runs offline against a clone of the final project, with `.sli-evidence.json` containing the recorded event history and decoded tool outputs. It must print `{"value":0,"evidence":[...],"reason":"..."}` (a finite number or null). Supply the evaluation program in the project or as a shell command in the specification. Its script, output and exit status are archived. It cannot write source evidence or controller files.
+Stop the worker before exporting. No candidate selection is necessary:
 
 ```sh
-python3 -m sli.cli --store pilot-v1 measure RUN_ID measurement.json
-python3 -m sli.cli --store pilot-v1 compare groups.json
+python3 -m sli.cli --store pilot-v1 export-corpus /path/to/pilot-corpus.tar.gz
 ```
 
-`groups.json` maps condition names to measurement IDs; the first group is the reference. Reports include sample counts, missing outcomes, means, descriptive differences, Wilson intervals for binary rates and approximate normal intervals for quantitative means. They do not provide a publication-ready causal analysis or correction for adaptive selection. Paired seeds are not a guarantee of identical stochastic conditions. Use independent replication and separate confirmatory samples.
+The archive contains:
 
-An adaptive campaign specification is accepted by the UI or CLI:
+- `record.sqlite`: consistent backup of the full database, including all committed records, queue state, and event receipts.
+- `records.jsonl`, `events.jsonl`, and other available table indexes: unfiltered records in portable JSON Lines format, with original IDs and object references.
+- `objects/`: exact original content-addressed bytes, including rendered prompts, token arrays, raw backend responses, tool outputs and file snapshots.
+- `live/`: available residual interrupted attempts. These are incomplete work, not completed observations.
+- `controller-logs/` and `instrument/`: available logs and source provenance.
+- `export.json`: counts, database hash, archive format and scope.
 
-```json
-{
-  "checkpoint":"CHECKPOINT_ID",
-  "spans":[[0,20],[40,60],[80,100]],
-  "conditions":8,
-  "repeats":3,
-  "seed":21001,
-  "priority":100,
-  "measurement":{"source":"command","pattern":"unittest","mode":"binary"}
-}
-```
+New observations include nanosecond host wall/monotonic event timestamps, the planned execution window and actual boundary reason, raw agent work responses and accepted actions, raw backend responses before validation, and attempt IDs linking requests to responses or failures. A failed request may preserve only the bytes actually received. Internal activations, unsent tokens, and unreturned probability distributions are not recorded or reconstructed by assumption.
+
+Read the archive using any independent investigator, SQLite, JSONL scripts, or the optional read-only helper:
 
 ```sh
-python3 -m sli.cli --store pilot-v1 adaptive campaign.json
-python3 -m sli.cli --store pilot-v1 adaptive campaign.json --campaign CAMPAIGN_ID
+python3 -m sli.offline --corpus /path/to/extracted-corpus show RECORD_ID
+python3 -m sli.offline --corpus /path/to/extracted-corpus exact "literal text"
 ```
 
-The CPU proposal policy includes all/none, single spans, complements, neighborhoods of promising observed subsets, and seeded random subsets. Separated spans are allowed. Each measured subset updates later proposals. This is a search heuristic, not an exhaustive minimum-cause guarantee. Campaigns retain trials, queued samples and measurements so completed repetitions can be reused on resumption. Stop discovery before burning a large budget on an unpromising candidate.
+The helper also offers explicit `recurrence`, `fuzzy`, `semantic`, `history`, `features`, and `token-search` commands. These are optional research aids, not the experiment, and no output is treated as an inheritance claim. The helper opens only a verified exported database in read-only mode. Store independent annotations, measurements, and interpretations outside the original archive. The former automatic adaptive campaign and measurement endpoints are not exposed by the collection UI or CLI; manually schedule follow-up work through the existing checkpoint/replay controls.
+
+The live collector never calls these tools, assigns a behavioral category, omits an observation for lack of relevance, or uses an analysis score to choose the next lineage. Failed and interrupted runs remain in the corpus alongside completed ones.
+
 
 ## Integrity and boundaries
 
@@ -244,7 +233,7 @@ SQLite uses WAL and full synchronization. Blobs are fsynced, SHA-256-addressed, 
 
 ```sh
 python3 -m sli.cli --store pilot-v1 verify
-python3 -m sli.cli --store pilot-v1 export CANDIDATE_ID candidate.tar.gz
+python3 -m sli.cli --store pilot-v1 export-corpus /path/to/complete-corpus.tar.gz
 ```
 
 Token budgets reserve prompt plus maximum generation before a call and reconcile actual token usage afterward. An interrupted/failed request retains its conservative reservation until reviewed. Work is sequential; no parallel throughput benefit has been established. GPU samples, backend timings and per-call tokens are in the evidence record. Failed jobs remain visible and require retry; lowering priorities never erases evidence.
