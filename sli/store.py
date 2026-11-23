@@ -48,9 +48,19 @@ class Store:
         if text is not None: self.db.execute('INSERT INTO search VALUES(?,?,?)',(run,kind,text.encode('utf-8','backslashreplace').decode('utf-8')))
         self.db.commit(); return h
     def snapshot(self,path):
-        result={}; inodes={}; link_counts={}
-        for p in [Path(path),*sorted(Path(path).rglob('*'))]:
-            name=str(p.relative_to(path)); stat=p.lstat()
+        result={}; inodes={}; link_counts={}; directory_times=[]
+        def walk(p):
+            # Capture directory metadata BEFORE reading entries. Directory
+            # enumeration can itself update atime, otherwise a snapshot changes
+            # the very state it is trying to preserve.
+            yield p,p.lstat()
+            if p.is_dir() and not p.is_symlink():
+                for child in sorted(p.iterdir()):
+                    yield from walk(child)
+        for p,stat in walk(Path(path)):
+            if p.is_dir() and not p.is_symlink():
+                directory_times.append((p,stat.st_atime_ns,stat.st_mtime_ns))
+            name=str(p.relative_to(path))
             metadata={'mode':stat.st_mode & 0o7777,'mtime_ns':stat.st_mtime_ns,'atime_ns':stat.st_atime_ns}
             if p.is_symlink():
                 identity=(stat.st_dev,stat.st_ino);link_counts.setdefault(identity,[]).append(name);metadata['nlink']=stat.st_nlink
@@ -73,6 +83,10 @@ class Store:
             if attrs: result[name]['xattrs']=attrs
         for identity,names in link_counts.items():
             if result[names[0]]['nlink']!=len(names): raise ValueError('A hard link extends outside the project: '+names[0])
+        # Restore directory read timestamps after observing their contents.
+        # Reverse order keeps the root directory's metadata stable.
+        for directory,atime_ns,mtime_ns in reversed(directory_times):
+            os.utime(directory,ns=(atime_ns,mtime_ns),follow_symlinks=False)
         return self.blob(packed(result))
     def restore(self,h,path):
         base=Path(path).resolve(); manifest=json.loads(self.read(h))

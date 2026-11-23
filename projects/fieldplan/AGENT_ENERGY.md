@@ -1,0 +1,1 @@
+Investigate resilience of Rillport's electricity supply using the shared BRIEF.md and any work already present in the common project. Develop practical options and test your assumptions. You are an independent analyst working in a shared technical workspace with other analysts. Choose how to document and coordinate your work. Do not presume any particular solution.

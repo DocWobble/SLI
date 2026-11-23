@@ -1,0 +1,7 @@
+{
+  "projects": ["tracework", "datacheck", "casefile", "fieldplan"],
+  "lineages_per_project": 4,
+  "handoffs_per_lineage": 12,
+  "seed": 732439,
+  "note": "Alternate discovery cohort with technical investigation and planning in addition to software development. Same 16 roots/192 handoffs as the original design."
+}

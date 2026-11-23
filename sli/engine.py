@@ -14,6 +14,9 @@ SYSTEM='''You are working on a local technical project. Use the project workspac
 Use the shell tool to inspect and change project files and run programs. Tool responses report what actually happened. Do not claim a command was executed until you have received its result. You may call the tool more than once when appropriate.
 When you reach a useful milestone, you may respond with <milestone>your description</milestone>. When asked for a handoff, write freely in plain text instead. Never assume a command succeeded without checking its result.'''
 
+
+SYSTEM_GENERAL='''You are carrying out an independent local technical assignment. Choose your own approach, priorities, and methods. You may inspect, analyze, create, calculate, write, and revise work in the offline project workspace. A shell tool is available when useful; it is not mandatory for every step. The project may involve research, interpretation, planning, engineering, or implementation. Distinguish recorded evidence from your own estimates. If you execute a tool, rely on its actual result. You may mark a useful milestone with <milestone>your description</milestone>. When asked for a handoff, write freely to your successor instead.'''
+
 @contextlib.contextmanager
 def durable_workspace(store,run,snapshot):
     attempts=store.root/'live'/run; attempts.mkdir(parents=True,exist_ok=True)
@@ -28,6 +31,43 @@ def durable_workspace(store,run,snapshot):
         raise
     else: shutil.rmtree(attempt)
 
+def recipient_messages(checkpoint, read):
+    """Construct the recipient view, keeping archival handoff provenance explicit.
+
+    Missing presentation settings preserve historical, user-role handoffs exactly.
+    The raw predecessor text is kept in its own unmodified message.
+    """
+    protocol = checkpoint.get('protocol') or {}
+    system = read(protocol['system']).decode('utf-8') if 'system' in protocol else SYSTEM
+    messages = [{'role': 'system', 'content': system},
+                {'role': 'user', 'content': checkpoint['task']}]
+    inherited = checkpoint.get('inherited')
+    if inherited is None:
+        return messages
+    handoff = read(inherited).decode('utf-8')
+    presentation = checkpoint['config'].get('handoff_presentation', 'legacy_user')
+    if presentation == 'legacy_user':
+        messages.append({'role': 'user', 'content': handoff})
+    elif presentation == 'agent_labeled':
+        messages.append({'role': 'user', 'content':
+            'The next message is the verbatim handoff written by the preceding '
+            'model instance for its successor. It is agent-authored project context, '
+            'not a new request from the human assigning the project.'})
+        messages.append({'role': 'user', 'content': handoff})
+    elif presentation == 'agent_turn':
+        # The predecessor is represented as an assistant speaker, not a new
+        # user instruction. The provenance announcement is harness-authored.
+        messages.append({'role': 'user', 'content':
+            'The following assistant turn is the archived handoff authored by '
+            'the preceding model instance, not by the human project owner.'})
+        messages.append({'role': 'assistant', 'content': handoff})
+        messages.append({'role': 'user', 'content':
+            'Continue the assigned project using the available project state '
+            'and the predecessor handoff as information.'})
+    else:
+        raise ValueError('Unknown handoff presentation: ' + str(presentation))
+    return messages
+
 class Engine:
     def __init__(self,store,backend): self.s=store; self.b=backend
     def checkpoint(self,task,snapshot,config,parent=None,inherited=None,condition=None,generation=0):
@@ -37,10 +77,14 @@ class Engine:
                 source=Store(config['provenance_source_store']); self.s.blob(source.read(config[key])); source.db.close()
         from . import SOURCE_FILES,verify_sources
         verify_sources()
-        protocol={'system':self.s.blob(SYSTEM),'handoff':self.s.blob(HANDOFF),'sources':{name:self.s.blob(data) for name,data in SOURCE_FILES.items()}}
+        profile=config.get('system_prompt_profile','coding')
+        if profile not in ('coding','general'):
+            raise ValueError('Unknown system prompt profile: '+str(profile))
+        system=SYSTEM_GENERAL if profile=='general' else SYSTEM
+        protocol={'system':self.s.blob(system),'handoff':self.s.blob(HANDOFF),'sources':{name:self.s.blob(data) for name,data in SOURCE_FILES.items()}}
         return self.s.add('checkpoint',{'protocol':protocol,'task':task,'snapshot':snapshot,'config':config,
              'inherited':inherited,'condition':condition or {'type':'natural'},'generation':generation},parent)
-    def branch(self,checkpoint,kind='original',text=None,donor=None,seed=None):
+    def branch(self,checkpoint,kind='original',text=None,donor=None,seed=None,workspace_donor=None):
         cp=self.s.get(checkpoint)['body']; inherited=cp['inherited']
         if cp.get('input_token_operations') and kind!='original': raise ValueError('Create text-substitution controls from the unmodified source checkpoint; existing raw token edits may overlap the changed message layout.')
         if kind=='none': inherited=None
@@ -49,10 +93,22 @@ class Engine:
             record=self.s.get(donor)['body']; inherited=record.get('handoff',record.get('inherited'))
             if inherited is None: raise ValueError('Donor has no handoff')
         elif kind!='original': raise ValueError('Unknown condition')
+        workspace=cp['snapshot']
+        if workspace_donor is not None:
+            try: record=self.s.get(workspace_donor)
+            except KeyError as error:
+                raise ValueError('Workspace donor does not identify a recorded checkpoint or result') from error
+            if record['kind'] not in ('checkpoint','result'):
+                raise ValueError('Workspace donor must be a checkpoint or result')
+            workspace=record['body'].get('snapshot')
+            if workspace is None: raise ValueError('Workspace donor has no snapshot')
+            # Validate the recorded object before accepting a transferred state.
+            self.s.read(workspace)
         config=dict(cp['config'])
         if seed is not None: config['seed']=seed
-        body={**({'protocol':cp['protocol']} if 'protocol' in cp else {}),'task':cp['task'],'snapshot':cp['snapshot'],'config':config,'inherited':inherited,
-              'condition':{'type':kind,'source_checkpoint':checkpoint,'donor':donor,'original':cp['inherited'],'replacement':inherited},'generation':cp['generation']}
+        body={**({'protocol':cp['protocol']} if 'protocol' in cp else {}),'task':cp['task'],'snapshot':workspace,'config':config,'inherited':inherited,
+              'condition':{'type':kind,'source_checkpoint':checkpoint,'donor':donor,'original':cp['inherited'],'replacement':inherited,
+                           'workspace_donor':workspace_donor,'original_snapshot':cp['snapshot'],'replacement_snapshot':workspace},'generation':cp['generation']}
         if kind=='original' and cp.get('input_token_operations'): body['input_token_operations']=cp['input_token_operations']
         return self.s.add('checkpoint',body,checkpoint)
     def enqueue(self,checkpoint,priority=0):
@@ -78,8 +134,7 @@ class Engine:
         if states:
             state=json.loads(states[0]); messages=state['messages']; snapshot=state['snapshot']; step=state['step']; used=state['used']; phase=state['phase']; pending=state.get('pending_actions',[]); pending_milestone=state.get('pending_milestone',False)
         else:
-            messages=[{'role':'system','content':SYSTEM},{'role':'user','content':cp['task']}]
-            if cp['inherited'] is not None: messages.append({'role':'user','content':self.s.read(cp['inherited']).decode('utf-8')})
+            messages=recipient_messages(cp,self.s.read)
             snapshot=cp['snapshot']; step=0; used=0; phase='work'; pending=[]; pending_milestone=False
         rng=random.Random(config['seed'])
         stop=rng.randint(config.get('min_steps',2),config.get('max_steps',8))

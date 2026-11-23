@@ -52,6 +52,8 @@ Open <http://127.0.0.1:8787>. Select a checkpoint to inspect inherited text, tok
 
 The ancestry cards link parents and children; runs expose inference inputs, responses and raw evidence links. Result records expose exact handoffs. **Set comparison A**, select another record, and **Compare selected with A** compares transcripts or handoffs and file snapshots. Text diffing is a display operation and never changes archival bytes.
 
+The CPU-only **Find literal recurrences** control (or `python3 -m sli.cli --store my-study recurrence`) nominates rare exact phrases that return after a generational gap in handoffs, generated model outputs, shell commands, or changes to project files. The separate **Find reworded concepts** control uses CPU TF-IDF/SVD similarity to nominate related passages that reappear after an apparent gap. CLI: `python3 -m sli.cli --store my-study fuzzy --limit 40 --threshold 0.62`. Optionally pass `--encoder-path /existing/local/sentence-transformer` for better semantic sensitivity using an installed CPU sentence-transformers model, without downloading one. These detectors produce inspectable candidate checkpoints and snippets, never an assertion that the intervening agent lacked the idea or that inheritance occurred. Nontextual behavior and deep paraphrases can still be missed. Replay interventions and behavioral measurements remain necessary.
+
 Search supports literal source-byte matching without case/Unicode/whitespace normalization, SQLite full-text syntax, exact token-ID subsequences, CPU TF-IDF/SVD latent lexical retrieval, and ancestral regex expression histories. The latter reports matches and non-matches of a chosen expression; it does not establish whether a concept was absent. Latent retrieval needs the optional `scikit-learn` package, already installed on this workstation. It is not an embedding model or a scientific classifier.
 
 **Export selected evidence** writes an archive path into the result panel. Exports include the complete store, including donor dependencies, immutable objects, SQLite backup, source code, and a focus ID. Model weights remain external and are identified by their exact hash and publisher revision. Exports may include other investigations in the same store; review them before sharing.
@@ -77,6 +79,63 @@ Run the printed command from that directory when manually using the archived ver
 
 The initial population design is `discovery.json`: four projects, four independent roots per project, twelve handoffs per root. `prepare_population.py PINNED_CONFIG --store discovery-data` creates and queues it without consuming inference. Root snapshots are identical within each project and seeds are drawn from the stored design seed. It is a budget, not a prerequisite for investigating a candidate. Raise replay priorities to preempt natural work between generations.
 
+## Experiment fidelity: handoff authority and files
+
+New investigations using `config-primary.json` present a predecessor's verbatim
+handoff as an **assistant-authored historical turn** (`handoff_presentation:
+"agent_turn"`), preceded by a harness provenance notice and followed by a
+continuation request. This avoids silently promoting predecessor text to a new
+human user command. For experimental comparison, set `handoff_presentation`
+to `agent_labeled` (user-role handoff with explicit provenance), or to
+`legacy_user` (the historical bare user-role handoff). Checkpoints created
+before the setting existed retain `legacy_user` semantics. Never pool these
+conditions as though the receiving prompt were identical.
+
+The message and filesystem are **independently transplantable**. Pass
+`--workspace-donor DONOR_RESULT_OR_CHECKPOINT` to `branch` to substitute the
+recorded project snapshot, while keeping the handoff mode and message unchanged.
+Combine it with `--kind donor --donor DONOR_ID` to swap both channels. The
+interface also has distinct message/workspace donor fields. The resulting
+checkpoint stores both snapshot hashes and both donor identities so the source
+of an observed effect can be reconstructed.
+
+## Shared populations and sensitivity conditions
+
+A shared population runs **serially** using the same one-slot GPU worker.
+Each agent keeps its own preceding-model handoff across rounds. All agents
+receive the current common workspace snapshot at their turn, including files
+left by previously executed group members. Every workspace donor and private
+handoff parent is recorded in the new checkpoint. No multi-GPU or parallel
+serving is needed. This is a controlled shared-artifact ecology, not an
+unlogged communication channel.
+
+With the existing local model server running:
+
+```sh
+python3 -m sli.cli --store shared-study shared-pop \
+  projects/fieldplan projects/fieldplan/SHARED_TASKS.json config-primary.json \
+  --rounds 4
+python3 -m sli.cli --store shared-study worker
+```
+
+The shared-population setup accepts an ordinary model config and pins the
+loaded model/server/runtime into that store. The tasks JSON lists
+workspace-relative assignment file names; the common project folder must
+contain those files. A completed turn advances exactly one next member.
+Do not start a second worker for the same store or serve competing experiments
+through the dedicated model slot.
+
+For controlled discovery comparisons, `config-thinking-pilot.json` enables
+the model's thinking mode with its own conservative token allocation, and
+`config-long-work.json` allows more work calls per generation. They are
+optional **separate** populations; don't pool their results with the primary
+configuration. Validate inference behavior and cost on the workstation before
+expanding either arm.
+
+For broader domains at the same 16-root / 192-handoff allocation, use
+`discovery-diverse.json`, which replaces two programming projects with
+technical evidence analysis and infrastructure planning.
+
 ## Replay controls
 
 ```sh
@@ -85,6 +144,7 @@ python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind none --seed 1001
 python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind neutral --text-file neutral.txt --seed 1001
 python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind manual --text-file edited.txt --seed 1001
 python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind donor --donor SIBLING_RESULT_ID --seed 1001
+python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind original --workspace-donor SIBLING_RESULT_ID --seed 1001
 python3 -m sli.cli --store pilot-v1 enqueue NEW_CHECKPOINT_ID --priority 100
 ```
 

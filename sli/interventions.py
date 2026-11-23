@@ -58,11 +58,9 @@ def propose(spans,observations,budget,seed=0):
     return proposals
 
 def full_input(store,checkpoint,backend):
-    from .engine import SYSTEM
+    from .engine import recipient_messages
     cp=store.get(checkpoint)['body']
-    system=store.read(cp['protocol']['system']).decode() if cp.get('protocol') else SYSTEM
-    messages=[{'role':'system','content':system},{'role':'user','content':cp['task']}]
-    if cp['inherited'] is not None: messages.append({'role':'user','content':store.read(cp['inherited']).decode()})
+    messages=recipient_messages(cp,store.read)
     from .protocol import render
     response,_=render(backend,messages,cp['config'])
     original=backend.tokenize(response['prompt'],True); original_ids=[piece['id'] for piece in original]; ids=original_ids[:]

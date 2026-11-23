@@ -23,7 +23,7 @@ def serve(root,url,port):
                 if path.path=='/api/status':
                     import subprocess
                     exists=s.db.execute("SELECT 1 FROM sqlite_master WHERE name='usage'").fetchone()
-                    return self.send({'gpu':subprocess.run(['nvidia-smi','--query-gpu=utilization.gpu,memory.used,power.draw,temperature.gpu','--format=csv,noheader'],capture_output=True,text=True).stdout,'usage':[dict(r) for r in s.db.execute('SELECT * FROM usage')] if exists else [],'controls':[dict(r) for r in s.db.execute('SELECT * FROM controls')]})
+                    return self.send({'gpu':subprocess.run(['nvidia-smi','--query-gpu=utilization.gpu,memory.used,power.draw,temperature.gpu','--format=csv,noheader'],capture_output=True,text=True).stdout,'usage':[dict(r) for r in s.db.execute('SELECT * FROM usage')] if exists else [],'controls':[dict(r) for r in s.db.execute('SELECT * FROM controls')], 'shared_groups':[dict(r) for r in s.db.execute('SELECT * FROM shared_groups')] if s.db.execute("SELECT 1 FROM sqlite_master WHERE name='shared_groups'").fetchone() else []})
                 if path.path=='/api/jobs': return self.send([dict(r) for r in s.db.execute('SELECT * FROM jobs ORDER BY priority DESC,rowid')])
                 if path.path=='/api/events': return self.send(events(s,q['run'][0]))
                 if path.path=='/api/blob': return self.send(s.read(q['id'][0]),kind='application/octet-stream')
@@ -41,6 +41,13 @@ def serve(root,url,port):
                     from .search import pattern_history
                     return self.send(pattern_history(s,q['checkpoint'][0],q['q'][0]))
                 if path.path=='/api/features': return self.send(discovery(s))
+                if path.path=='/api/recurrence':
+                    from .recurrence import candidates
+                    return self.send(candidates(s,limit=max(1,min(100,int(q.get('limit',['40'])[0])))))
+                if path.path=='/api/fuzzy':
+                    from .fuzzy import candidates
+                    return self.send(candidates(s,limit=max(1,min(100,int(q.get('limit',['40'])[0]))),
+                               threshold=float(q.get('threshold',['0.62'])[0])))
                 self.send({'error':'not found'},404)
             except Exception as e: self.send({'error':str(e)},400)
         def do_POST(self):

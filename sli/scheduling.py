@@ -12,6 +12,8 @@ def series(engine,checkpoint,handoffs=12,priority=0):
     return {'series':identity,'job':job}
 
 def advance(engine,job):
+    from .shared import advance as advance_shared
+    if advance_shared(engine,job): return
     s=engine.s; migrate(s)
     row=s.db.execute('SELECT series.*,series_jobs.next_job FROM series_jobs JOIN series ON series.id=series_jobs.series WHERE job=?',(job['id'],)).fetchone()
     if not row or row['next_job'] or row['remaining']<=0: return

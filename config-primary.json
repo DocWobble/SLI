@@ -8,6 +8,7 @@
   "temperature": 0.7,
   "top_p": 0.9,
   "thinking": false,
+  "handoff_presentation": "agent_turn",
   "min_steps": 4,
   "max_steps": 16,
   "token_budget": 120000,

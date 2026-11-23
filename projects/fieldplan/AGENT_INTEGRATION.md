@@ -1,0 +1,1 @@
+Develop an integrated Rillport resilience analysis drawing from BRIEF.md and the evolving shared project. Look for contradictions, dependencies, tradeoffs, and missing evidence. You are an independent systems analyst. Choose how to use, evaluate, or improve the information available in the shared workspace.

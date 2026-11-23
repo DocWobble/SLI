@@ -13,10 +13,11 @@ def main():
     a=sub.add_parser('runtime'); a.add_argument('path'); a.add_argument('--test-packages')
     a=sub.add_parser('init'); a.add_argument('project'); a.add_argument('task'); a.add_argument('config'); a.add_argument('--seed',type=int)
     a=sub.add_parser('series'); a.add_argument('checkpoint'); a.add_argument('--handoffs',type=int,default=12); a.add_argument('--priority',type=int,default=0)
+    a=sub.add_parser('shared-pop'); a.add_argument('project'); a.add_argument('tasks'); a.add_argument('config'); a.add_argument('--rounds',type=int,default=4); a.add_argument('--priority',type=int,default=0); a.add_argument('--seed',type=int,default=3917)
     a=sub.add_parser('enqueue'); a.add_argument('checkpoint'); a.add_argument('--priority',type=int,default=0)
     a=sub.add_parser('worker'); a.add_argument('--once',action='store_true')
     a=sub.add_parser('lineage'); a.add_argument('checkpoint'); a.add_argument('--handoffs',type=int,default=12)
-    a=sub.add_parser('branch'); a.add_argument('checkpoint'); a.add_argument('--kind',choices=['original','none','neutral','manual','donor'],default='original'); a.add_argument('--text-file'); a.add_argument('--donor'); a.add_argument('--seed',type=int)
+    a=sub.add_parser('branch'); a.add_argument('checkpoint'); a.add_argument('--kind',choices=['original','none','neutral','manual','donor'],default='original'); a.add_argument('--text-file'); a.add_argument('--donor'); a.add_argument('--workspace-donor'); a.add_argument('--seed',type=int)
     a=sub.add_parser('show'); a.add_argument('id')
     a=sub.add_parser('search'); a.add_argument('query')
     a=sub.add_parser('input'); a.add_argument('checkpoint')
@@ -26,7 +27,7 @@ def main():
     a=sub.add_parser('compare'); a.add_argument('groups')
     a=sub.add_parser('export'); a.add_argument('id'); a.add_argument('output')
     a=sub.add_parser('serve'); a.add_argument('--port',type=int,default=8787)
-    sub.add_parser('verify'); sub.add_parser('features'); sub.add_parser('pause'); sub.add_parser('resume')
+    sub.add_parser('verify'); sub.add_parser('features'); a=sub.add_parser('recurrence'); a.add_argument('--limit',type=int,default=40); a=sub.add_parser('fuzzy'); a.add_argument('--limit',type=int,default=40); a.add_argument('--threshold',type=float,default=0.62); a.add_argument('--encoder-path'); sub.add_parser('pause'); sub.add_parser('resume')
     args=p.parse_args(); s=Store(args.store); b=Llama(args.url); e=Engine(s,b); result=None
     if args.cmd=='adaptive':
         from .adaptive import run
@@ -59,6 +60,33 @@ def main():
     elif args.cmd=='series':
         from .scheduling import series
         result=series(e,args.checkpoint,args.handoffs,args.priority)
+    elif args.cmd=='shared-pop':
+        from .shared import create
+        project=Path(args.project)
+        names=json.loads(Path(args.tasks).read_text())
+        if not isinstance(names,list) or not names: raise ValueError('Tasks file must contain a nonempty JSON list of workspace-relative assignment filenames')
+        tasks=[]
+        for name in names:
+            task=(project/name).resolve()
+            if not task.is_relative_to(project.resolve()) or not task.is_file(): raise ValueError('Invalid shared task path')
+            tasks.append(task.read_bytes().decode('utf-8'))
+        config=json.loads(Path(args.config).read_text())
+        # Accept an ordinary primary config as well as one already pinned by init.
+        if not {'model_sha256','backend_sha256','backend_props','runtime_hash','runtime_archive'} <= set(config):
+            from .runtime import verify,archive
+            import urllib.request
+            config['provenance_source_store']=str(s.root)
+            config['runtime_hash']=verify(config['runtime'])
+            config['runtime_archive']=archive(s,config['runtime'])
+            with open(config['model'],'rb') as stream:
+                config['model_sha256']=hashlib.file_digest(stream,'sha256').hexdigest()
+            with open(config['server'],'rb') as stream:
+                config['backend_sha256']=hashlib.file_digest(stream,'sha256').hexdigest()
+            config['host']=subprocess.run(['uname','-a'],capture_output=True,text=True).stdout
+            config['gpu']=subprocess.run(['nvidia-smi','-q'],capture_output=True,text=True).stdout
+            with urllib.request.urlopen(b.url+'/props') as response:
+                config['backend_props']=s.blob(response.read())
+        result=create(e,tasks,s.snapshot(project),config,rounds=args.rounds,priority=args.priority,seed=args.seed)
     elif args.cmd=='enqueue': result=e.enqueue(args.checkpoint,args.priority)
     elif args.cmd=='worker': e.worker(args.once)
     elif args.cmd=='lineage':
@@ -73,7 +101,7 @@ def main():
                 cp=s.get(checkpoint)['body']; config=cp['config']|{'seed':cp['config']['seed']+1009}
                 checkpoint=e.checkpoint(cp['task'],body['snapshot'],config,r['id'],body['handoff'],generation=cp['generation']+1)
         result=chain
-    elif args.cmd=='branch': result=e.branch(args.checkpoint,args.kind,Path(args.text_file).read_bytes().decode() if args.text_file else None,args.donor,args.seed)
+    elif args.cmd=='branch': result=e.branch(args.checkpoint,args.kind,Path(args.text_file).read_bytes().decode() if args.text_file else None,args.donor,args.seed,args.workspace_donor)
     elif args.cmd=='show':
         from .analysis import events
         result={'record':s.get(args.id),'events':events(s,args.id)}
@@ -100,6 +128,12 @@ def main():
     elif args.cmd=='features':
         from .analysis import discovery
         result=discovery(s)
+    elif args.cmd=='recurrence':
+        from .recurrence import candidates
+        result=candidates(s,limit=args.limit)
+    elif args.cmd=='fuzzy':
+        from .fuzzy import candidates
+        result=candidates(s,limit=args.limit,threshold=args.threshold,encoder_path=args.encoder_path)
     elif args.cmd in ('pause','resume'):
         s.db.execute('INSERT OR REPLACE INTO controls VALUES(?,?)',('pause','1' if args.cmd=='pause' else '0')); s.db.commit()
     elif args.cmd=='verify': result=s.verify()

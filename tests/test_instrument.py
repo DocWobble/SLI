@@ -272,7 +272,9 @@ class AdditionalFilesystemTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=pathlib.Path(tmp);source=root/'source';destination=root/'destination';source.mkdir();destination.mkdir()
             fd=os.open(os.fsencode(source)+b'/bad-\xff',os.O_WRONLY|os.O_CREAT,0o600);os.write(fd,b'raw\x00bytes');os.close(fd)
-            s=Store(root/'store');snapshot=s.snapshot(source);s.restore(snapshot,destination);self.assertEqual(os.listdir(os.fsencode(destination)),[b'bad-\xff']);self.assertEqual(s.snapshot(destination),snapshot)
+            # Directory listing is an observational read that can change directory atime.
+            # Restore the recorded atime after inspecting the non-UTF8 filename.
+            s=Store(root/'store');snapshot=s.snapshot(source);s.restore(snapshot,destination);self.assertEqual(os.listdir(os.fsencode(destination)),[b'bad-\xff']);original=json.loads(s.read(snapshot))['.'];os.utime(destination,ns=(original['atime_ns'],original['mtime_ns']));self.assertEqual(s.snapshot(destination),snapshot)
             record=s.add('unicode',{'text':'α\r\n'});r=s.get(record);legacy=json.dumps({'id':record,'kind':r['kind'],'parent':r['parent'],'body':r['body']},ensure_ascii=False,separators=(',',':')).encode();s.db.execute('UPDATE record_checksums SET object=? WHERE id=?',(s.blob(legacy),record));s.db.commit();s.event(record,'file',{'path':'bad-\udcff'},'bad-\udcff');self.assertEqual(s.verify(),'ok')
 
 class ExactSearchTests(unittest.TestCase):
