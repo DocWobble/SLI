@@ -166,3 +166,15 @@ python3 -m unittest discover -s tests -v
 ```
 
 Scripted protocol tests are explicitly separate from real-model acceptance. See `ACCEPTANCE.md` for live results, exact IDs and unresolved limits. There is no claim of a discovered spontaneous inheritance phenomenon merely because the instrument can run controlled transfers.
+
+Unattended operation uses the user services in `services/`. Install them into
+`~/.config/systemd/user/`, run `systemctl --user daemon-reload`, then enable/start
+`sli-model`, `sli-worker`, and `sli-ui`. These units contain this workstation's
+absolute model and project paths. Model exits are journaled and restarted, with
+five attempts per five minutes before systemd stops retrying. Inspect with
+`journalctl --user -u sli-model` and `systemctl --user status sli-model`.
+The worker checks backend health before taking a queued job. An outage during
+execution pauses that job and stops dispatch; service restart resumes its saved
+state. Stop the worker service for maintenance; the UI pause control also prevents
+dispatch. The worker's 20-second restart interval checks for new work when idle.
+Use `systemctl --user stop sli-worker sli-model` to release the GPU.

@@ -21,6 +21,23 @@ class InstrumentTests(unittest.TestCase):
         self.cfg={'seed':11,'min_steps':1,'max_steps':1,'context':4096,'max_tokens':100}
     def tearDown(self): self.s.db.close(); self.tmp.cleanup()
     def root(self): return self.e.checkpoint('Improve this project',self.s.snapshot(self.project),self.cfg)
+    def test_backend_outage_leaves_queue_untouched(self):
+        from unittest.mock import Mock
+        jobs=[self.e.enqueue(self.root()) for _ in range(2)]
+        self.b.health=Mock(side_effect=ConnectionRefusedError('offline'))
+        self.e.worker()
+        self.assertEqual([r['status'] for r in self.s.db.execute('SELECT * FROM jobs')],['queued','queued'])
+        self.assertEqual(self.s.db.execute("SELECT count(*) FROM records WHERE kind='run'").fetchone()[0],0)
+
+    def test_midrun_outage_pauses_without_draining_queue(self):
+        from unittest.mock import Mock,patch
+        jobs=[self.e.enqueue(self.root()) for _ in range(2)]
+        self.b.health=Mock(side_effect=[None,ConnectionRefusedError('offline')])
+        with patch('sli.versioning.execute',side_effect=ConnectionRefusedError('offline')):
+            self.e.worker()
+        self.assertEqual([r['status'] for r in self.s.db.execute('SELECT * FROM jobs')],['paused','queued'])
+        self.assertIsNotNone(self.s.db.execute('SELECT run FROM jobs WHERE id=?',(jobs[0],)).fetchone()[0])
+
     def test_twelve_transfers_fresh_messages(self):
         cp=self.root()
         for i in range(13):

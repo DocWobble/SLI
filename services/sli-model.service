@@ -1,0 +1,11 @@
+[Unit]
+Description=SLI resident local inference server
+StartLimitIntervalSec=300
+StartLimitBurst=5
+[Service]
+WorkingDirectory=/home/director/sli
+ExecStart=/usr/bin/python3 /home/director/sli/start_model.py /home/director/llm-models/llamacpp/models/Qwen3_5-35B-A3B-UD-IQ3_S/model.gguf --context 32768
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=default.target

@@ -5,6 +5,9 @@ from .protocol import template_request,render
 
 class Llama:
     def __init__(self,url='http://127.0.0.1:8099'): self.url=url
+    def health(self):
+        with urllib.request.urlopen(self.url+'/health',timeout=5) as response:
+            if json.load(response).get('status')!='ok': raise ConnectionError('Backend not ready')
     def post(self,path,body):
         request=urllib.request.Request(self.url+path,data=packed(body),headers={'Content-Type':'application/json'})
         with urllib.request.urlopen(request,timeout=1800) as r: raw=r.read()

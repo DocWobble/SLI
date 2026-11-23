@@ -156,6 +156,11 @@ class Engine:
                 if pause and pause[0]=='1': return
                 row=self.s.db.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY priority DESC,rowid LIMIT 1").fetchone()
                 if not row: return
+                # A backend outage must not consume the remaining experiment queue.
+                try:
+                    if hasattr(self.b,'health'): self.b.health()
+                except Exception:
+                    return
                 run=row['run'] or self.s.add('run',{'checkpoint':row['checkpoint']},row['checkpoint'])
                 self.s.db.execute("UPDATE jobs SET status='running',run=? WHERE id=?",(run,row['id'])); self.s.db.commit()
                 try:
@@ -164,6 +169,11 @@ class Engine:
                     status='paused' if result=='paused' else 'done'; error=None
                 except Exception as e:
                     status='failed'; error=repr(e); self.s.event(run,'failure',{'error':error})
+                    # Covers archived-controller subprocess errors as well as direct calls.
+                    try:
+                        if hasattr(self.b,'health'): self.b.health()
+                    except Exception:
+                        status='paused'
                 self.s.db.execute('UPDATE jobs SET status=?,error=? WHERE id=?',(status,error,row['id'])); self.s.db.commit()
                 if status=='done':
                     advance(self,self.s.db.execute('SELECT * FROM jobs WHERE id=?',(row['id'],)).fetchone())
