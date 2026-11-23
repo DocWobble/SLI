@@ -77,6 +77,14 @@ class ExperimentFidelityTests(unittest.TestCase):
                     'condition': {'type': 'natural'},
                 }, previous)
                 run = store.add('run', {'checkpoint': cp}, cp)
+                if generation in (0, 2):
+                    store.event(run, 'inference_output', {
+                        'text': store.blob('Exploring scarlet platypus topology in this analysis.')
+                    })
+                    store.event(run, 'file_change', {
+                        'path': 'report.txt',
+                        'after': {'blob': store.blob('A scarlet platypus topology demands a closer look.')}
+                    })
                 previous = store.add('result', {
                     'checkpoint': cp, 'handoff': store.blob(message),
                     'snapshot': store.blob('{}')}, run)
@@ -88,6 +96,10 @@ class ExperimentFidelityTests(unittest.TestCase):
             self.assertTrue(matched, report)
             self.assertEqual(matched[0]['silent_generations'], [1])
             self.assertIn('Not evidence', matched[0]['interpretation'])
+            for channel in ('agent_output', 'file_change'):
+                self.assertTrue(any(r['channel'] == channel and
+                                    r['motif'] == 'scarlet platypus topology'
+                                    for r in report['candidates']), report)
 
     def test_no_qualifying_gap_without_intermediate_generation(self):
         with tempfile.TemporaryDirectory() as directory:
