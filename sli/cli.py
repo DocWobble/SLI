@@ -26,9 +26,13 @@ def main():
     a=sub.add_parser('measure'); a.add_argument('run'); a.add_argument('spec')
     a=sub.add_parser('compare'); a.add_argument('groups')
     a=sub.add_parser('export'); a.add_argument('id'); a.add_argument('output')
+    a=sub.add_parser('export-corpus'); a.add_argument('output')
     a=sub.add_parser('serve'); a.add_argument('--port',type=int,default=8787)
     sub.add_parser('verify'); sub.add_parser('features'); a=sub.add_parser('recurrence'); a.add_argument('--limit',type=int,default=40); a=sub.add_parser('fuzzy'); a.add_argument('--limit',type=int,default=40); a.add_argument('--threshold',type=float,default=0.62); a.add_argument('--encoder-path'); sub.add_parser('pause'); sub.add_parser('resume')
-    args=p.parse_args(); s=Store(args.store); b=Llama(args.url); e=Engine(s,b); result=None
+    args=p.parse_args()
+    if args.cmd in ('adaptive','measure','compare','features','recurrence','fuzzy'):
+        p.error('Collection and interpretation are separate. Export the entire corpus with export-corpus, then use python -m sli.offline or independent research tools. Queue any follow-up experiments explicitly.')
+    s=Store(args.store); b=Llama(args.url); e=Engine(s,b); result=None
     if args.cmd=='adaptive':
         from .adaptive import run
         result=run(e,json.loads(Path(args.spec).read_text()),args.campaign)
@@ -137,22 +141,9 @@ def main():
     elif args.cmd in ('pause','resume'):
         s.db.execute('INSERT OR REPLACE INTO controls VALUES(?,?)',('pause','1' if args.cmd=='pause' else '0')); s.db.commit()
     elif args.cmd=='verify': result=s.verify()
-    elif args.cmd=='export':
-        s.get(args.id); s.verify(); s.db.execute('PRAGMA wal_checkpoint(FULL)')
-        # Include all records to avoid silently omitting a donor or a measurement dependency.
-        with tarfile.open(args.output,'w:gz') as archive:
-            with __import__('tempfile').TemporaryDirectory() as temp:
-                target=__import__('sqlite3').connect(str(Path(temp)/'record.sqlite')); s.db.backup(target); target.close()
-                archive.add(Path(temp)/'record.sqlite',arcname='record.sqlite')
-            archive.add(s.root/'objects',arcname='objects',filter=lambda info: info if info.isdir() or (len(Path(info.name).name)==64 and all(c in '0123456789abcdef' for c in Path(info.name).name)) else None)
-            archive.add(Path(__file__).parent,arcname='instrument/sli',filter=lambda info: None if '__pycache__' in info.name else info)
-            for name in ['pyproject.toml','README.md','ACCEPTANCE.md','BENCHMARKS.md','start_model.py','benchmark.py','prepare_population.py']:
-                source=Path(__file__).parent.parent/name
-                if source.exists(): archive.add(source,arcname='instrument/'+name)
-            manifest=packed({'focus':args.id,'format':'sli-evidence-v1','scope':'complete store','source_code_sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in Path(__file__).parent.glob('*.py')}})
-            import io,tarfile as tf
-            info=tf.TarInfo('export.json'); info.size=len(manifest); archive.addfile(info,io.BytesIO(manifest))
-        result={'archive':args.output,'sha256':hashlib.file_digest(open(args.output,'rb'),'sha256').hexdigest()}
+    elif args.cmd in ('export','export-corpus'):
+        from .corpus import export_corpus
+        result=export_corpus(s,args.output,focus=getattr(args,'id',None))
     elif args.cmd=='serve':
         from .web import serve
         serve(s.root,args.url,args.port)
