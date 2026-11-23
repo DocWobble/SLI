@@ -1,0 +1,3 @@
+#!/bin/sh
+cd /home/director/sli || exit 1
+exec /usr/bin/python3 /home/director/sli/console.py "$@"

@@ -1,3 +1,33 @@
+## Run it yourself in a visible command window
+
+Double-click **SLI Experiment** on your desktop. The window opens paused and stays
+available after Codex exits. Type `run 15` and Enter to grant 15 minutes of GPU
+work; choose a different positive number of minutes for your own allowance.
+
+- `stop`: stop model and worker, release GPU, preserve saved work.
+- `status`: inspect the current generation, queue and remaining allowance.
+- `last`: inspect the latest actual shell command, stdout/stderr and exit status.
+- `logs`: inspect recent inference-server and worker diagnostics.
+- `quit`, Ctrl+C, or closing the window: stop inference and exit.
+
+From an existing terminal, run `/home/director/sli/run-sli` for the same foreground
+controller. To open the desktop window from any shell, use
+`systemctl --user start sli-console.service`. The investigation UI is available
+at http://127.0.0.1:8787. No Codex session is required for these operations.
+
+The terminal is started by the user service manager so Codex command cleanup
+cannot kill it. The controller in that terminal owns its model and worker child
+processes. It stops both on exit, backend/worker failure, timeout, or allowance
+expiry. Saved runs resume from their last durable tool boundary. An interrupted
+inference may need to be repeated; partial filesystem state and tool spools are
+retained for inspection. No automatic backend retry consumes your allowance.
+
+This foreground workflow supersedes the background model/worker/guard startup
+instructions below. Those legacy units are disabled. The visible console applies
+the same idle/progress checks itself and never starts inference at login. The
+CPU-only UI service remains independent. Full process logs are retained in
+`pilot-v1/foreground-model.log` and `pilot-v1/foreground-worker.log`.
+
 # SLI — local autonomous agent lineage instrument
 
 SLI generates ordinary technical work across fresh model contexts, preserves the evidence, and replays a successor with changed inherited information. It does not decide that a recurring behavior is inherited or that a finding is publishable.
@@ -215,3 +245,8 @@ it does not automatically restart inference after a safety stop.
 The lease counts model-active time across automatic server restarts. Restart the
 guard explicitly to grant a new allowance; merely restarting the model does not
 renew an exhausted allowance. Keep the guard running throughout an experiment.
+
+The foreground controller also sets Linux parent-death signals on its children:
+forcibly killing the controller terminates its inference process. The lifecycle
+checks use real CPU-only subprocesses, including forced controller termination;
+no GPU model loading is needed to exercise them.

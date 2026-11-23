@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SLI Experiment
+Comment=Visible experiment controls; start, stop and resume local agent work
+Exec=/usr/bin/systemctl --user start sli-console.service
+Terminal=false
+Icon=utilities-terminal
+Categories=Science;Utility;

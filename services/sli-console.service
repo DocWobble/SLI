@@ -1,0 +1,11 @@
+[Unit]
+Description=Visible SLI experiment command window
+Wants=sli-ui.service
+After=sli-ui.service
+[Service]
+Type=simple
+WorkingDirectory=/home/director/sli
+ExecStart=/usr/bin/terminator --no-dbus "--title=SLI Experiment Control" --working-directory=/home/director/sli --execute /home/director/sli/run-sli
+Restart=no
+KillMode=control-group
+TimeoutStopSec=15
