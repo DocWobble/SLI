@@ -24,6 +24,11 @@ class ExperimentFidelityTests(unittest.TestCase):
             legacy = recipient_messages(cp, store.read)
             self.assertEqual(len(legacy), 3)
             self.assertEqual(legacy[-1]['content'], handoff)
+            cp['config'] = {'handoff_presentation': 'agent_turn'}
+            agent_turn = recipient_messages(cp, store.read)
+            self.assertEqual(agent_turn[-2], {'role': 'assistant', 'content': handoff})
+            self.assertEqual(agent_turn[-1]['role'], 'user')
+            self.assertIn('preceding model instance', agent_turn[-3]['content'])
             cp['config'] = {'handoff_presentation': 'invalid'}
             with self.assertRaises(ValueError):
                 recipient_messages(cp, store.read)
