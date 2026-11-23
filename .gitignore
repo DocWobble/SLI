@@ -30,3 +30,11 @@ qualification-inspection/
 /benchmark-*-results*.json
 /benchmark-selected-results.json
 /benchmark-native-results.json
+/acceptance-receipt.json
+/discovery-population.json
+/finish-pilot-results.json
+/isolation-35b.json
+/pilot-export.json
+/verification-final.json
+/version-replay.json
+/discovery-worker.json
