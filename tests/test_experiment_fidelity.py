@@ -101,6 +101,31 @@ class ExperimentFidelityTests(unittest.TestCase):
                                     r['motif'] == 'scarlet platypus topology'
                                     for r in report['candidates']), report)
 
+    def test_fuzzy_candidates_include_distinctly_worded_recurrence(self):
+        from sli.fuzzy import candidates as fuzzy_candidates
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(directory)
+            previous = None
+            handoffs = [
+                'The secondary scheduler suffers from asynchronous worker allocation conflicts.',
+                'Complete the ordinary report by checking each source against the checklist.',
+                'Worker allocation across asynchronous scheduler tasks produces recurring conflicts.'
+            ]
+            for gen, text in enumerate(handoffs):
+                cp = store.add('checkpoint', {
+                    'task': 'Investigate the scheduler', 'snapshot': store.blob('{}'),
+                    'inherited': None, 'generation': gen,
+                    'condition': {'type': 'natural'}}, previous)
+                run = store.add('run', {'checkpoint': cp}, cp)
+                previous = store.add('result', {
+                    'checkpoint': cp, 'handoff': store.blob(text),
+                    'snapshot': store.blob('{}')}, run)
+            report = fuzzy_candidates(store, threshold=0.25)
+            self.assertEqual(report['lineages'], 1)
+            self.assertTrue(report['candidates'], report)
+            self.assertEqual(report['candidates'][0]['intervening_generations'], [1])
+            self.assertIn('not conceptual absence', report['warning'].lower())
+
     def test_no_qualifying_gap_without_intermediate_generation(self):
         with tempfile.TemporaryDirectory() as directory:
             store = Store(directory)
