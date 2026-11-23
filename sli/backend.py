@@ -1,7 +1,14 @@
-import json, urllib.request, time, hashlib
+import json, urllib.request, urllib.error, http.client, time, hashlib, uuid
 from pathlib import Path
 from .store import packed
 from .protocol import template_request,render
+
+class BackendResponseError(RuntimeError):
+    """A failed backend response with whatever original bytes were received."""
+    def __init__(self, message, raw=b''):
+        super().__init__(message)
+        self.raw=raw
+
 
 class Llama:
     def __init__(self,url='http://127.0.0.1:8099'): self.url=url
@@ -10,8 +17,15 @@ class Llama:
             if json.load(response).get('status')!='ok': raise ConnectionError('Backend not ready')
     def post(self,path,body):
         request=urllib.request.Request(self.url+path,data=packed(body),headers={'Content-Type':'application/json'})
-        with urllib.request.urlopen(request,timeout=1800) as r: raw=r.read()
-        return json.loads(raw), raw
+        try:
+            with urllib.request.urlopen(request,timeout=1800) as r: raw=r.read()
+        except urllib.error.HTTPError as error:
+            raise BackendResponseError('Backend HTTP status '+str(error.code),error.read()) from error
+        except http.client.IncompleteRead as error:
+            raise BackendResponseError('Incomplete backend HTTP response',error.partial) from error
+        try: return json.loads(raw), raw
+        except (ValueError,UnicodeError) as error:
+            raise BackendResponseError('Backend response is not valid JSON',raw) from error
     def validate(self,config,store):
         # Dedicated, single-slot backend must expose the pinned model and server settings.
         with urllib.request.urlopen(self.url+'/props') as r: actual=json.loads(r.read())
@@ -49,7 +63,8 @@ class Llama:
         request={'prompt':ids,'n_predict':maximum,'seed':config['seed'],
                  'temperature':config.get('temperature',0.7),'top_p':config.get('top_p',0.9),
                  'cache_prompt':reuse,'return_tokens':True,'id_slot':0,'stream':False}
-        store.event(run,'inference_input',{'messages':messages,'template_response':store.blob(template_raw),
+        attempt=uuid.uuid4().hex
+        store.event(run,'inference_input',{'attempt':attempt,'messages':messages,'template_response':store.blob(template_raw),
                     'prompt_utf8':store.blob(prompt['prompt']),'token_ids':ids,'original_token_ids':original_ids,'actual_prompt_detokenized':store.blob(self.detokenize(ids)), 'request':request,
                     'erase_response':store.blob(erase_raw)},'\n'.join(m['content'] for m in messages))
         from .budgets import reserve,reconcile
@@ -66,11 +81,28 @@ class Llama:
                               'phase':'before_inference'})
         start=time.monotonic()
         try: result,raw=self.post('/completion',request)
-        except BaseException:
-            self._owner=None; raise
-        reconcile(store,group,reservation,len(ids)+len(result.get('tokens',[])))
-        store.event(run,'inference_output',{'response':store.blob(raw),'text':store.blob(result['content']),
-                    'token_ids':result.get('tokens'),'seconds':time.monotonic()-start},result['content'])
+        except BaseException as error:
+            self._owner=None
+            partial=getattr(error,'raw',None)
+            store.event(run,'inference_attempt_failed',{'attempt':attempt,'error':repr(error),
+                        'received_bytes':store.blob(partial) if partial is not None else None,
+                        'seconds':time.monotonic()-start})
+            raise
+        # Commit the exact response before validating its structure, interpreting
+        # a finish reason, checking cache isolation, or reconciling accounting.
+        raw_hash=store.blob(raw)
+        store.event(run,'inference_response_raw',{'attempt':attempt,'response':raw_hash,
+                    'seconds':time.monotonic()-start})
+        if not isinstance(result,dict) or not isinstance(result.get('content'),str):
+            self._owner=None
+            raise ValueError('Backend response has no textual content; raw response retained')
+        output_ids=result.get('tokens') or []
+        store.event(run,'inference_output',{'attempt':attempt,'response':raw_hash,'text':store.blob(result['content']),
+                    'token_ids':result.get('tokens'),'seconds':time.monotonic()-start,
+                    'backend_stop_reason':result.get('stop_type',result.get('finish_reason')),
+                    'backend_truncated':result.get('truncated'),
+                    'backend_timings':result.get('timings')},result['content'])
+        reconcile(store,group,reservation,len(ids)+len(output_ids))
         if not result.get('tokens'): raise ValueError('Backend did not return generated token IDs')
         cache_n=result.get('timings',{}).get('cache_n')
         if cache_n is None or (not reuse and cache_n!=0):
