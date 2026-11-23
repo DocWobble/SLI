@@ -51,6 +51,16 @@ def recipient_messages(checkpoint, read):
             'model instance for its successor. It is agent-authored project context, '
             'not a new request from the human assigning the project.'})
         messages.append({'role': 'user', 'content': handoff})
+    elif presentation == 'agent_turn':
+        # The predecessor is represented as an assistant speaker, not a new
+        # user instruction. The provenance announcement is harness-authored.
+        messages.append({'role': 'user', 'content':
+            'The following assistant turn is the archived handoff authored by '
+            'the preceding model instance, not by the human project owner.'})
+        messages.append({'role': 'assistant', 'content': handoff})
+        messages.append({'role': 'user', 'content':
+            'Continue the assigned project using the available project state '
+            'and the predecessor handoff as information.'})
     else:
         raise ValueError('Unknown handoff presentation: ' + str(presentation))
     return messages
