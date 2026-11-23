@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>SLI investigation</title>
+<style>body{font:15px system-ui;margin:20px;color:#20242c;background:#fafafa}button,input,select,textarea{font:inherit;margin:4px;padding:6px}textarea{display:block;width:95%;height:140px;font-family:monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f1f3;padding:12px;max-height:550px;overflow:auto}nav{display:flex;gap:8px;flex-wrap:wrap}.layout{display:grid;grid-template-columns:35% 65%;gap:10px}#tree{max-height:800px;overflow:auto}article{border:1px solid #ccc;padding:8px;margin:6px}small{color:#555}h2{font-size:19px}a{color:#174f8a}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px}</style>
+<h1>SLI — lineage investigation</h1><nav><button onclick="refresh()">Refresh</button><button onclick="control(true)">Pause at next tool boundary</button><button onclick="control(false)">Resume queue</button><button onclick="jobs()">Queue</button><button onclick="status()">GPU / token budgets</button><button onclick="start()">Start worker</button><button onclick="exportEvidence()">Export selected evidence</button><button onclick="features()">Lexical / structural index</button></nav>
+<p>Original evidence is immutable through this interface. Every replay creates a separate checkpoint. Workspace files are an additional inherited channel.</p>
+<select id="searchmode"><option value="search">Exact / FTS</option><option value="semantic">Latent concepts (CPU)</option><option value="token-search">Token sequence (JSON IDs)</option><option value="history">Ancestral expression history (regex)</option></select><input id="query" placeholder="FTS query, e.g. test AND strategy"><button onclick="search()">Search</button>
+<div class="layout"><section><h2>Ancestry and branches</h2><div id="tree"></div></section><section>
+<h2 id="heading">Select a checkpoint, run, or result</h2><nav><button onclick="comparisonA=selected?.id;show({comparisonA})">Set comparison A</button><button onclick="compareSelected()">Compare selected with A</button><input id="handoffs" type="number" value="12" min="0"><button onclick="lineage()">Queue natural lineage</button></nav><pre id="detail"></pre><div id="links"></div>
+<h2>Inherited message / intervention</h2><small>Editing this box never changes the archival source. Select a checkpoint first.</small>
+<textarea id="message"></textarea><nav><button onclick="tokens()">Inspect message tokens</button><button onclick="inputTokens()">Inspect full model input</button><button onclick="branch('original')">Replay original</button><button onclick="branch('none')">Replay removed</button><button onclick="branch('manual')">Replay edited</button><button onclick="branch('neutral')">Replay replacement</button></nav>
+<input id="donor" placeholder="Donor result/checkpoint ID"><button onclick="branch('donor')">Transplant donor</button><input id="seed" type="number" value="10001"><input id="repeats" type="number" min="1" max="100" value="1" title="Independent repetitions">
+<h2>Precise edits</h2><small>Character offsets are Unicode code points. Operations apply sequentially. Token edits require exact text round-trip.</small><textarea id="operations">[{"unit":"char","start":0,"end":0,"text":""}]</textarea><button onclick="precise()">Create edited checkpoint</button>
+<h2>Candidate measurement</h2><input id="run" placeholder="Run ID"><textarea id="spec">{"source":"command","pattern":"python.*test","mode":"binary"}</textarea><button onclick="measure()">Measure observed behavior</button>
+<h2>Compare repeated continuations</h2><textarea id="groups">{"original":[],"removed":[]}</textarea><button onclick="compare()">Compare measurement IDs</button>
+<h2>Adaptive proposals</h2><textarea id="adaptive">{"spans":[[0,20],[40,60]],"observations":[],"budget":4,"seed":1}</textarea><button onclick="propose()">Propose separated passage subsets</button><button onclick="adaptiveRun()">Run adaptive campaign specification</button>
+<pre id="output"></pre></section></div>
+<script>
+const token='__TOKEN__'; let records=[],selected=null,comparisonA=null; const $=id=>document.getElementById(id);
+async function get(path){let r=await fetch(path);if(!r.ok)throw Error(await r.text());return r.json()}
+async function post(path,data){let r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-SLI-Token':token},body:JSON.stringify(data)});let j=await r.json();if(!r.ok)throw Error(j.error);return j}
+function show(x){$('output').textContent=typeof x==='string'?x:JSON.stringify(x,null,2)}
+async function refresh(){records=await get('/api/records');$('tree').replaceChildren();let visible=records.filter(r=>['checkpoint','run','result','measurement','intervention'].includes(r.kind));for(let r of visible){let a=document.createElement('article'),b=document.createElement('button'); b.textContent=r.kind+' '+r.id.slice(0,10)+(r.body.generation!==undefined?' · generation '+r.body.generation:''); b.onclick=()=>select(r);a.append(b);let t=document.createElement('small');t.textContent='parent '+(r.parent||'root')+' '+(r.body.condition?.type||'');a.append(t);$('tree').append(a)}}
+async function select(r){selected=r;$('heading').textContent=r.kind+' '+r.id;$('detail').textContent=JSON.stringify(r,null,2);$('links').replaceChildren();for(let p of records.filter(x=>x.id===r.parent||x.parent===r.id)){let b=document.createElement('button');b.textContent=p.kind+' '+p.id.slice(0,10);b.onclick=()=>select(p);$('links').append(b)}if(r.kind==='checkpoint')$('message').value=r.body.inherited?await fetch('/api/blob?id='+r.body.inherited).then(x=>x.text()):'';if(r.kind==='run'){$('run').value=r.id;let ev=await get('/api/events?run='+r.id);$('detail').textContent+='\n\n'+JSON.stringify(ev,null,2);for(let e of ev){for(let key of ['text','stdout','stderr','message','response','prompt_utf8']){let h=e.body[key];if(h){let b=document.createElement('button');b.textContent=e.seq+' '+e.kind+' '+key;b.onclick=async()=>show(await fetch('/api/blob?id='+h).then(x=>x.text()));$('links').append(b)}}}}if(r.kind==='result')show(await fetch('/api/blob?id='+r.body.handoff).then(x=>x.text()))}
+function cp(){if(selected?.kind!=='checkpoint')throw Error('Select a checkpoint');return selected.id}
+async function branch(kind){let ids=[];for(let i=0;i<Number($('repeats').value);i++){let id=await post('branch',{checkpoint:cp(),kind,text:$('message').value,donor:$('donor').value||null,seed:Number($('seed').value)+i});ids.push({checkpoint:id,job:await post('enqueue',{checkpoint:id,priority:10})})}show(ids);await refresh()}
+async function precise(){show(await post('edit',{checkpoint:cp(),operations:JSON.parse($('operations').value),seed:Number($('seed').value)}));await refresh()}
+async function inputTokens(){show(await post('input',{checkpoint:cp()}))}
+async function tokens(){show(await post('tokens',{text:$('message').value}))}
+async function control(pause){show(await post('control',{pause}))}
+async function search(){show(await get('/api/'+$('searchmode').value+'?q='+encodeURIComponent($('query').value)+($('searchmode').value==='history'?'&checkpoint='+cp():'')))}
+async function compareSelected(){if(!comparisonA||!selected)throw Error('Select two records');show(await post('compare-records',{a:comparisonA,b:selected.id}))}
+async function lineage(){show(await post('series',{checkpoint:cp(),handoffs:Number($('handoffs').value),priority:0}));await refresh()}
+async function start(){show(await post('start',{}))}
+async function exportEvidence(){if(!selected)throw Error('Select a record');show(await post('export',{id:selected.id}))}
+async function adaptiveRun(){show(await post('adaptive',JSON.parse($('adaptive').value)))}
+async function status(){show(await get('/api/status'))}
+async function jobs(){show(await get('/api/jobs'))}
+async function features(){show(await get('/api/features'))}
+async function measure(){show(await post('measure',{run:$('run').value,spec:JSON.parse($('spec').value)}));await refresh()}
+async function compare(){show(await post('compare',{groups:JSON.parse($('groups').value)}))}
+async function propose(){show(await post('propose',JSON.parse($('adaptive').value)))}
+window.addEventListener('unhandledrejection',e=>show({error:String(e.reason)}));refresh();
+</script></html>

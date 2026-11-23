@@ -1,0 +1,25 @@
+{
+  "model": "/home/director/llm-models/llamacpp/models/Qwen3_5-35B-A3B-UD-IQ3_S/model.gguf",
+  "server": "/home/director/llm-models/llamacpp/backends/b9967/linux-cuda-13-common_cpus-x64/build/bin/llama-server",
+  "runtime": "/home/director/sli/runtime",
+  "context": 32768,
+  "max_tokens": 8192,
+  "seed": 4491,
+  "temperature": 0.7,
+  "top_p": 0.9,
+  "thinking": false,
+  "min_steps": 4,
+  "max_steps": 16,
+  "token_budget": 120000,
+  "budget_group": "acceptance",
+  "experiment_token_budget": 3000000,
+  "command_timeout": 45,
+  "provenance_source_store": "/home/director/sli/benchmark-35b",
+  "model_source": {
+    "repository": "unsloth/Qwen3.5-35B-A3B-GGUF",
+    "revision": "bc014a17be43adabd7066b7a86075ff935c6a4e2",
+    "filename": "Qwen3.5-35B-A3B-UD-IQ3_S.gguf",
+    "sha256": "ca6e9542e9f9e34f28d59e1e335b3629825daf30a4c0b5c1ec9d2f898c061fb6"
+  },
+  "cache_within_generation": true
+}

@@ -1,0 +1,6 @@
+{
+  "verbatim_handoff_payloads": true,
+  "snapshot_mismatches": [],
+  "exact_raw_token_edit": true,
+  "fixed_replay_snapshots": true
+}

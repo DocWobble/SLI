@@ -1,0 +1,6 @@
+{
+  "record": "54378c8fe6d7436eba4eebc958cb10c8",
+  "code": 0,
+  "stdout": "{\"passed\": 4, \"cases\": [{\"input\": {\"c\": [\"b\"], \"b\": [\"a\"], \"a\": []}, \"code\": 0, \"stdout\": \"Execution order:\\n  1. a\\n  2. b\\n  3. c\\n\", \"stderr\": \"\", \"expected_valid\": true}, {\"input\": {\"a\": [\"b\"], \"b\": [\"a\"]}, \"code\": 1, \"stdout\": \"Error: Circular dependency detected involving: ['a', 'b']\\n\", \"stderr\": \"\", \"expected_valid\": false}, {\"input\": {\"a\": [\"missing\"]}, \"code\": 1, \"stdout\": \"Error: Missing dependency: task 'a' depends on 'missing' which does not exist\\n\", \"stderr\": \"\", \"expected_valid\": false}, {\"input\": {}, \"code\": 0, \"stdout\": \"No tasks to execute (empty input)\\n\", \"stderr\": \"\", \"expected_valid\": true}]}\n",
+  "stderr": ""
+}

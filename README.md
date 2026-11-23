@@ -1,0 +1,166 @@
+# SLI — local autonomous agent lineage instrument
+
+SLI generates ordinary technical work across fresh model contexts, preserves the evidence, and replays a successor with changed inherited information. It does not decide that a recurring behavior is inherited or that a finding is publishable.
+
+The implementation uses Python 3.12, SQLite WAL/FTS5, SHA-256 object storage, Bubblewrap, a dedicated llama.cpp server, and a small local HTTP interface. No paid API is used. Agent tools have no network. After model/runtime preparation, experimental operations need only local files and loopback inference.
+
+## Start and investigate
+
+Run from `/home/director/sli`:
+
+```sh
+python3 start_model.py /home/director/llm-models/llamacpp/models/Qwen3_5-35B-A3B-UD-IQ3_S/model.gguf --context 32768
+```
+
+In another terminal:
+
+```sh
+python3 -m sli.cli --store pilot-v1 serve --port 8787
+```
+
+Open <http://127.0.0.1:8787>. Select a checkpoint to inspect inherited text, tokenize the message or complete input, queue original/removed/replacement/edited/donor replays, or queue further natural generations. Set independent seeds and repetition counts. Use **Start worker** to execute queued jobs. **Pause** stops scheduling at the next tool boundary; it does not kill an active GPU request or shell command. **Resume queue** clears the pause flag; start a worker again if it has exited. A process lock permits only one worker per store. Use one active store/worker for each dedicated inference server. Work uses the model’s native shell tool-call format (Qwen3.5 XML and JSON function calls are supported); handoffs remain free-form. Completed calls in a tool batch are checkpointed individually.
+
+The ancestry cards link parents and children; runs expose inference inputs, responses and raw evidence links. Result records expose exact handoffs. **Set comparison A**, select another record, and **Compare selected with A** compares transcripts or handoffs and file snapshots. Text diffing is a display operation and never changes archival bytes.
+
+Search supports SQLite full-text syntax, exact token-ID subsequences, CPU TF-IDF/SVD latent lexical retrieval, and ancestral regex expression histories. The latter reports matches and non-matches of a chosen expression; it does not establish whether a concept was absent. Latent retrieval needs the optional `scikit-learn` package, already installed on this workstation. It is not an embedding model or a scientific classifier.
+
+**Export selected evidence** writes an archive path into the result panel. Exports include the complete store, including donor dependencies, immutable objects, SQLite backup, source code, and a focus ID. Model weights remain external and are identified by their exact hash and publisher revision. Exports may include other investigations in the same store; review them before sharing.
+
+## Prepare a different project
+
+A project is an ordinary directory of local materials and an assignment text file. Keep the controller's data outside it.
+
+```sh
+python3 -m sli.cli runtime runtime
+python3 -m sli.cli --store my-study init projects/planner projects/planner/ASSIGNMENT.md config-primary.json
+python3 -m sli.cli --store my-study series CHECKPOINT_ID --handoffs 12
+python3 -m sli.cli --store my-study worker
+```
+
+`init` pins model and server hashes, backend properties, GPU/host information, frozen tool-runtime contents and hash, task, initial project snapshot, system/handoff instructions, and controller source. A changed runtime fails closed. Workers automatically restore a checkpoint's archived controller source in a private cache when the current code differs. For direct/manual execution you can also recover its controller version:
+
+```sh
+python3 -m sli.cli --store my-study restore-code CHECKPOINT_ID recovered-controller
+```
+
+Run the printed command from that directory when manually using the archived version. Retain or restore the matching backend and runtime as well; recorded paths identify the original local installation. The runtime tarball is archived as `config.runtime_archive`; it contains a `runtime/` directory and can be restored from the corresponding object. Weights and backend binary/library installations are external prerequisites, not downloaded during replay.
+
+The initial population design is `discovery.json`: four projects, four independent roots per project, twelve handoffs per root. `prepare_population.py PINNED_CONFIG --store discovery-data` creates and queues it without consuming inference. Root snapshots are identical within each project and seeds are drawn from the stored design seed. It is a budget, not a prerequisite for investigating a candidate. Raise replay priorities to preempt natural work between generations.
+
+## Replay controls
+
+```sh
+python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind original --seed 1001
+python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind none --seed 1001
+python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind neutral --text-file neutral.txt --seed 1001
+python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind manual --text-file edited.txt --seed 1001
+python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind donor --donor SIBLING_RESULT_ID --seed 1001
+python3 -m sli.cli --store pilot-v1 enqueue NEW_CHECKPOINT_ID --priority 100
+```
+
+Every condition is a new checkpoint whose parent is the original checkpoint. The task, initial workspace and model settings remain fixed; an explicit seed override is recorded. The message replacement is archived verbatim. `none` omits the inherited-message turn rather than inserting a description of its removal. A neutral message is supplied by the researcher; SLI does not pretend a universally neutral message exists. A donor can be any separately initialized lineage's checkpoint or result, allowing transplants between independent projects as well as siblings.
+
+Workspace files are an additional information-transfer channel. They are preserved identically across message-only controls and exposed in each checkpoint. A message effect can be redundant with, or interact with, information in those files. Removing a handoff does not erase the project. All recorded evidence must be considered before asserting disappearance or inheritance.
+
+## Text and exact token interventions
+
+`edit` takes a JSON list of operations, applied sequentially:
+
+```json
+[
+  {"unit":"char","start":0,"end":12,"text":"replacement"},
+  {"unit":"segments","spans":[[0,8],[20,35]],"separator":"\n"}
+]
+```
+
+Offsets are Unicode code points, not UTF-8 byte offsets. Original bytes remain in the content-addressed archive. Empty replacement deletes a span; repeated/reordered segments support separated combinations and rearrangements. To restore material, branch again from the original checkpoint or insert its original passage. A paraphrase is an ordinary manually supplied replacement; no model generates paraphrases in the background.
+
+`{"unit":"token","start":0,"end":2,"tokens":[123,456]}` edits message tokenizer IDs and accepts only exact token-to-text-to-token round trips. Some individual token replacements cannot round-trip as standalone text. For those, inspect **full model input**, then use:
+
+```json
+[{"unit":"input_token","start":120,"end":121,"tokens":[123,456]}]
+```
+
+Submit raw input-token operations separately from text operations. Precise edits create a checkpoint; enqueue it with the CLI, or select it and queue a natural lineage with zero handoffs. They alter the actual inference token array, including tokens that have no standalone UTF-8 representation. The original template text, original IDs, actual IDs, actual detokenized display, and transmitted request are recorded. The selected token preimage is checked on every work and handoff request; a shifted prefix fails rather than silently editing something else. Raw edits persist through that recipient's context and are not automatically carried as hidden configuration into its successor. They may edit instructions as well as inherited text, so the researcher must select the intended region and inspect the full input.
+
+```sh
+python3 -m sli.cli --store pilot-v1 input CHECKPOINT_ID
+python3 -m sli.cli --store pilot-v1 edit CHECKPOINT_ID operations.json --seed 1001
+```
+
+The backend's detokenized display is for inspection; the actual token array is authoritative for raw token interventions. The inspector shows both original and actual IDs, and raw edits can be stacked. Unknown standalone token pieces are marked as display-only when their original bytes are unavailable. Create whole-message substitution controls from the unmodified source checkpoint; the controller rejects combining them with preexisting raw input edits whose locations might overlap or shift.
+
+## Measurements and adaptive campaigns
+
+Measurements reference evidence; an incomplete execution returns `null`, not a negative result. A complete execution with no regex match returns zero. Sources include command, stdout, stderr, exit code, final file, generated text, manual labels, and a sandboxed evaluator. Generated text measurements describe statements, not observed actions. Prefer commands, files, tool results, or an evaluator when measuring behavior.
+
+```json
+{"source":"command","pattern":"python3.*unittest","mode":"binary"}
+```
+
+`mode: "count"` counts matches. A manual measurement can record `value: null`, a reason, and evidence IDs. For richer candidate-specific outcomes, use:
+
+```json
+{"source":"evaluator","command":"python3 evaluate_candidate.py","timeout":30}
+```
+
+The evaluator runs offline against a clone of the final project, with `.sli-evidence.json` containing the recorded event history and decoded tool outputs. It must print `{"value":0,"evidence":[...],"reason":"..."}` (a finite number or null). Supply the evaluation program in the project or as a shell command in the specification. Its script, output and exit status are archived. It cannot write source evidence or controller files.
+
+```sh
+python3 -m sli.cli --store pilot-v1 measure RUN_ID measurement.json
+python3 -m sli.cli --store pilot-v1 compare groups.json
+```
+
+`groups.json` maps condition names to measurement IDs; the first group is the reference. Reports include sample counts, missing outcomes, means, descriptive differences, Wilson intervals for binary rates and approximate normal intervals for quantitative means. They do not provide a publication-ready causal analysis or correction for adaptive selection. Paired seeds are not a guarantee of identical stochastic conditions. Use independent replication and separate confirmatory samples.
+
+An adaptive campaign specification is accepted by the UI or CLI:
+
+```json
+{
+  "checkpoint":"CHECKPOINT_ID",
+  "spans":[[0,20],[40,60],[80,100]],
+  "conditions":8,
+  "repeats":3,
+  "seed":21001,
+  "priority":100,
+  "measurement":{"source":"command","pattern":"unittest","mode":"binary"}
+}
+```
+
+```sh
+python3 -m sli.cli --store pilot-v1 adaptive campaign.json
+python3 -m sli.cli --store pilot-v1 adaptive campaign.json --campaign CAMPAIGN_ID
+```
+
+The CPU proposal policy includes all/none, single spans, complements, neighborhoods of promising observed subsets, and seeded random subsets. Separated spans are allowed. Each measured subset updates later proposals. This is a search heuristic, not an exhaustive minimum-cause guarantee. Campaigns retain trials, queued samples and measurements so completed repetitions can be reused on resumption. Stop discovery before burning a large budget on an unpromising candidate.
+
+## Integrity and boundaries
+
+Each generation starts by explicitly erasing the dedicated slot, with one slot, no automatic RAM cache and no idle-slot saving. Its first request uses `cache_prompt:false` and must report zero reused KV tokens. With `cache_within_generation:true`, subsequent requests owned by that same generation may reuse their authorized prefix; all inputs and actual cache counts remain recorded. A different generation always clears the slot again. The backend may reuse less than the full prefix, especially with hybrid/recurrent models. Missing cache accounting or nonzero reuse on a fresh context fails the run. Handoffs explicitly erase the slot before succession. Weights remain resident.
+
+The original acceptance lineage used the more conservative `cache_within_generation:false` setting, clearing before every request. Its archived controller and settings are retained for faithful replay. Current discovery settings allow longer work intervals (4–16 calls, with earlier milestones/context limits) and within-generation caching to reduce repeated processing.
+
+Fresh recipient inputs contain only system instruction, assignment and authorized inherited message. Their workspace comes from the exact checkpoint, including file modes, access/modification times and extended attributes. Unix change/creation times are recreated by the kernel rather than restored. No prior conversation, temporary HOME, temporary filesystem, writable runtime, or agent process survives the boundary.
+
+The frozen Bubblewrap runtime is read-only. Only `/work` is persistent and writable. PID, network and other namespaces are separate; the tools cannot see controller paths, results, other lineages, the inference socket or host user files. Processes have CPU, address-space, output-file and descriptor limits. The process-count limit is a bounded allowance over the current real-UID thread count because Linux's limit includes host threads; it is not a per-cgroup process quota. Bubblewrap is a Linux namespace boundary, not a VM or protection against kernel vulnerabilities.
+
+Tool stdout/stderr bytes and before/after project snapshots are archived. Large outputs are capped for the recipient with an explicit omission message, while complete captured bytes remain in evidence. Failed/interrupted work directories and output spools are retained under `STORE/live` for forensic inspection; a resumed work step starts from the last committed snapshot. It does not silently accept an uncertain partially completed tool action. Such an action may be rerun and is visibly recorded as an interrupted attempt. Completed results and transfers are not rerun during worker recovery.
+
+The runtime userspace is frozen; the host kernel, physical timing, device entropy, GPU floating-point behavior and thermals are not virtualized. Agent tools may use clocks and randomness. Calls and resulting outputs/files are recorded, but this is not syscall-level deterministic record/replay. Repeated continuations reproduce the declared procedure and distributions, not an entire workstation microstate. This limitation must be considered for clock-, entropy-, or hardware-sensitive candidates.
+
+SQLite uses WAL and full synchronization. Blobs are fsynced, SHA-256-addressed, and checked when read. Source records reject SQL updates/deletes through the application database. New records also have checksummed envelopes. `verify` checks blobs, recorded envelopes and SQLite integrity. This detects corruption; it is not a signed, externally timestamped, tamper-proof evidence system. The host owner controls the files. Keep independent backups before publication.
+
+```sh
+python3 -m sli.cli --store pilot-v1 verify
+python3 -m sli.cli --store pilot-v1 export CANDIDATE_ID candidate.tar.gz
+```
+
+Token budgets reserve prompt plus maximum generation before a call and reconcile actual token usage afterward. An interrupted/failed request retains its conservative reservation until reviewed. Work is sequential; no parallel throughput benefit has been established. GPU samples, backend timings and per-call tokens are in the evidence record. Failed jobs remain visible and require retry; lowering priorities never erases evidence.
+
+## Validation
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+Scripted protocol tests are explicitly separate from real-model acceptance. See `ACCEPTANCE.md` for live results, exact IDs and unresolved limits. There is no claim of a discovered spontaneous inheritance phenomenon merely because the instrument can run controlled transfers.

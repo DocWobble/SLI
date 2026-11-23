@@ -1,0 +1,7 @@
+{
+  "run": "97379d8a47e44a72b55cba43b1b01fd2",
+  "same_target_tokens": true,
+  "canary_in_target": false,
+  "zero_reused_tokens": true,
+  "scope": "A/B/A on dedicated resident backend with explicit slot erasure and full prompt reevaluation"
+}

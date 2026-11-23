@@ -1,0 +1,85 @@
+import hashlib, json, os, sqlite3, uuid, base64
+from pathlib import Path
+
+def packed(x):
+    return json.dumps(x, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+
+class Store:
+    def __init__(self, root):
+        self.root = Path(root).resolve(); self.root.mkdir(parents=True, exist_ok=True)
+        (self.root/'objects').mkdir(exist_ok=True)
+        self.db = sqlite3.connect(self.root/'record.sqlite', timeout=30)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript('''PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
+        CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY,kind TEXT NOT NULL,parent TEXT,body TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,run TEXT,kind TEXT,object TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(run,kind,text);
+        CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,checkpoint TEXT,priority INTEGER,status TEXT,run TEXT,error TEXT);
+        CREATE TABLE IF NOT EXISTS record_checksums(id TEXT PRIMARY KEY,object TEXT NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS records_immutable_update BEFORE UPDATE ON records BEGIN SELECT RAISE(ABORT,'Experimental records are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS records_immutable_delete BEFORE DELETE ON records BEGIN SELECT RAISE(ABORT,'Experimental records are immutable'); END;
+        CREATE TABLE IF NOT EXISTS controls(key TEXT PRIMARY KEY,value TEXT);
+        ''')
+    def blob(self, data):
+        if isinstance(data,str): data=data.encode('utf-8')
+        h=hashlib.sha256(data).hexdigest(); p=self.root/'objects'/h
+        if not p.exists():
+            temp=p.with_name(h+'.'+uuid.uuid4().hex)
+            with open(temp,'xb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
+            os.replace(temp,p)
+            fd=os.open(p.parent,os.O_DIRECTORY); os.fsync(fd); os.close(fd)
+        return h
+    def read(self,h):
+        data=(self.root/'objects'/h).read_bytes()
+        if hashlib.sha256(data).hexdigest()!=h: raise ValueError('Object integrity failure: '+h)
+        return data
+    def add(self,kind,body,parent=None):
+        i=uuid.uuid4().hex
+        self.db.execute('INSERT INTO records(id,kind,parent,body) VALUES(?,?,?,?)',(i,kind,parent,packed(body).decode()))
+        self.db.execute('INSERT INTO record_checksums VALUES(?,?)',(i,self.blob(packed({'id':i,'kind':kind,'parent':parent,'body':body}))))
+        self.db.commit(); return i
+    def get(self,i):
+        row=self.db.execute('SELECT * FROM records WHERE id=?',(i,)).fetchone()
+        if row is None: raise KeyError(i)
+        return dict(row)|{'body':json.loads(row['body'])}
+    def event(self,run,kind,body,text=None):
+        h=self.blob(packed(body))
+        self.db.execute('INSERT INTO events(run,kind,object) VALUES(?,?,?)',(run,kind,h))
+        if text is not None: self.db.execute('INSERT INTO search VALUES(?,?,?)',(run,kind,text))
+        self.db.commit(); return h
+    def snapshot(self,path):
+        result={}
+        for p in [Path(path),*sorted(Path(path).rglob('*'))]:
+            name=str(p.relative_to(path)); stat=p.lstat()
+            metadata={'mode':stat.st_mode & 0o7777,'mtime_ns':stat.st_mtime_ns,'atime_ns':stat.st_atime_ns}
+            if p.is_symlink(): result[name]=metadata|{'symlink':os.readlink(p)}
+            elif p.is_file():
+                fd=os.open(p,os.O_RDONLY|getattr(os,'O_NOATIME',0))
+                with os.fdopen(fd,'rb') as stream: data=stream.read()
+                result[name]=metadata|{'blob':self.blob(data)}
+            elif p.is_dir(): result[name]=metadata|{'directory':True}
+            else: raise ValueError('Unsupported filesystem object: '+name)
+            attrs={key:base64.b64encode(os.getxattr(p,key,follow_symlinks=False)).decode() for key in os.listxattr(p,follow_symlinks=False)}
+            if attrs: result[name]['xattrs']=attrs
+        return self.blob(packed(result))
+    def restore(self,h,path):
+        base=Path(path).resolve(); manifest=json.loads(self.read(h))
+        for name,entry in manifest.items():
+            p=base/name
+            if not p.resolve().is_relative_to(base): raise ValueError('Invalid snapshot path')
+            if 'symlink' in entry:
+                p.parent.mkdir(parents=True,exist_ok=True); p.symlink_to(entry['symlink']); continue
+            if entry.get('directory'): p.mkdir(parents=True,exist_ok=True)
+            else: p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(self.read(entry['blob']))
+        for name,entry in sorted(manifest.items(),key=lambda item:len(Path(item[0]).parts),reverse=True):
+            p=base/name
+            if not p.is_symlink(): p.chmod(entry['mode'])
+            for key,value in entry.get('xattrs',{}).items(): os.setxattr(p,key,base64.b64decode(value),follow_symlinks=False)
+            if 'mtime_ns' in entry: os.utime(p,ns=(entry['atime_ns'],entry['mtime_ns']),follow_symlinks=False)
+    def verify(self):
+        for row in self.db.execute('SELECT records.*,record_checksums.object FROM records JOIN record_checksums ON records.id=record_checksums.id'):
+            expected=packed({'id':row['id'],'kind':row['kind'],'parent':row['parent'],'body':json.loads(row['body'])})
+            if self.read(row['object'])!=expected: raise ValueError('Record integrity failure: '+row['id'])
+        for p in (self.root/'objects').iterdir():
+            if len(p.name)==64 and all(c in '0123456789abcdef' for c in p.name): self.read(p.name)
+        return self.db.execute('PRAGMA integrity_check').fetchone()[0]

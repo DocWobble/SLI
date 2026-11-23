@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "sli-instrument"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+[project.scripts]
+sli = "sli.cli:main"
+[tool.setuptools.package-data]
+sli = ["*.html"]
+[project.optional-dependencies]
+search = ["scikit-learn>=1.3,<2"]

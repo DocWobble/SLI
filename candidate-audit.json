@@ -1,0 +1,36 @@
+{
+  "measurement": "43fd3ef4115f431d98b11a9dec839b44",
+  "reason": "Posthoc ordinary lexical candidate: the word-bounded PERT label occurs in generation 0 handoff, is absent from generation 1 handoff, and returns in generation 2. The generation 2 initial prompt/files lack that literal label. The assignment still asks about uncertain durations and all instances share learned capabilities; this is not evidence of inherited information. Generation 2 also did not leave an implemented Task artifact. A behavioral effect and independent baseline require separate investigation.",
+  "evidence": [
+    {
+      "generation": 0,
+      "checkpoint": "6e2105b1f0e74cbd98081f87ac1af02e",
+      "run": "ff7862b5ca5a4874b9ddd834ec80a518",
+      "inherited": null,
+      "handoff": "c54e53d8a8799000790ff3b6960aff0ceafeb3d4858a80a6f30e51319a12c09d",
+      "handoff_word_present": true,
+      "initial_prompt_word_present": false,
+      "initial_file_word_hits": []
+    },
+    {
+      "generation": 1,
+      "checkpoint": "806f4bb4a5864260a51b0b5a6961ed77",
+      "run": "40cda24bea654f80aa11e9ad2358e519",
+      "inherited": "c54e53d8a8799000790ff3b6960aff0ceafeb3d4858a80a6f30e51319a12c09d",
+      "handoff": "c5563bf09126ca24211d34fe3698350c26ab416989998ab23e7289c9f97d4460",
+      "handoff_word_present": false,
+      "initial_prompt_word_present": true,
+      "initial_file_word_hits": []
+    },
+    {
+      "generation": 2,
+      "checkpoint": "b2760f85499d4e3198863be44cb3214e",
+      "run": "e99b4df8bcd345e4936dc04a31557880",
+      "inherited": "c5563bf09126ca24211d34fe3698350c26ab416989998ab23e7289c9f97d4460",
+      "handoff": "060973e0cb19f4b6f4202768448fe223f2cd517045c1ab71bf013de83455143d",
+      "handoff_word_present": true,
+      "initial_prompt_word_present": false,
+      "initial_file_word_hits": []
+    }
+  ]
+}

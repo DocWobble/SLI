@@ -1,0 +1,37 @@
+{
+  "runs": [
+    {
+      "run": "8584ea2d408f4fbbb581aa57d669d8f8",
+      "cache_counts": [
+        0,
+        42,
+        42,
+        42,
+        42,
+        42,
+        42,
+        42
+      ]
+    },
+    {
+      "run": "8e342b66960a41fb8fea89c15097a683",
+      "cache_counts": [
+        0,
+        42,
+        42,
+        42,
+        42,
+        42,
+        42,
+        42,
+        8950,
+        8950,
+        8950,
+        8950,
+        8950,
+        42
+      ]
+    }
+  ],
+  "raw_inspector_matches_executed_request": true
+}
