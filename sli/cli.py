@@ -26,7 +26,7 @@ def main():
     a=sub.add_parser('compare'); a.add_argument('groups')
     a=sub.add_parser('export'); a.add_argument('id'); a.add_argument('output')
     a=sub.add_parser('serve'); a.add_argument('--port',type=int,default=8787)
-    sub.add_parser('verify'); sub.add_parser('features'); sub.add_parser('pause'); sub.add_parser('resume')
+    sub.add_parser('verify'); sub.add_parser('features'); a=sub.add_parser('recurrence'); a.add_argument('--limit',type=int,default=40); sub.add_parser('pause'); sub.add_parser('resume')
     args=p.parse_args(); s=Store(args.store); b=Llama(args.url); e=Engine(s,b); result=None
     if args.cmd=='adaptive':
         from .adaptive import run
@@ -100,6 +100,9 @@ def main():
     elif args.cmd=='features':
         from .analysis import discovery
         result=discovery(s)
+    elif args.cmd=='recurrence':
+        from .recurrence import candidates
+        result=candidates(s,limit=args.limit)
     elif args.cmd in ('pause','resume'):
         s.db.execute('INSERT OR REPLACE INTO controls VALUES(?,?)',('pause','1' if args.cmd=='pause' else '0')); s.db.commit()
     elif args.cmd=='verify': result=s.verify()
