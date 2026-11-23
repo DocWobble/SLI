@@ -88,7 +88,9 @@ class Engine:
         elif kind!='original': raise ValueError('Unknown condition')
         workspace=cp['snapshot']
         if workspace_donor is not None:
-            record=self.s.get(workspace_donor)
+            try: record=self.s.get(workspace_donor)
+            except KeyError as error:
+                raise ValueError('Workspace donor does not identify a recorded checkpoint or result') from error
             if record['kind'] not in ('checkpoint','result'):
                 raise ValueError('Workspace donor must be a checkpoint or result')
             workspace=record['body'].get('snapshot')
