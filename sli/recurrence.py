@@ -8,7 +8,7 @@ import json
 import math
 import re
 
-_WORD = re.compile(r"[^\\W_]+(?:'[^\\W_]+)?", re.UNICODE)
+_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?", re.UNICODE)
 _STOP = frozenset(("the and for that this with from into your their them have has was were"
                     " are you can will should would could not use using then when after before"
                     " work working task project file files next current previous message model"
