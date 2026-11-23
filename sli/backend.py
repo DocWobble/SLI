@@ -55,8 +55,15 @@ class Llama:
         from .budgets import reserve,reconcile
         reservation=len(ids)+maximum; group=reserve(store,config,reservation)
         import subprocess
-        telemetry=subprocess.run(['nvidia-smi','--query-gpu=utilization.gpu,memory.used,power.draw,temperature.gpu','--format=csv,noheader'],capture_output=True).stdout
-        store.event(run,'gpu',{'sample':store.blob(telemetry),'phase':'before_inference'})
+        try:
+            telemetry=subprocess.run(['nvidia-smi','--query-gpu=utilization.gpu,memory.used,power.draw,temperature.gpu','--format=csv,noheader'],capture_output=True,timeout=5)
+            gpu_sample=telemetry.stdout
+            gpu_available=(telemetry.returncode==0)
+        except (FileNotFoundError,subprocess.TimeoutExpired):
+            gpu_sample=b''
+            gpu_available=False
+        store.event(run,'gpu',{'sample':store.blob(gpu_sample),'available':gpu_available,
+                              'phase':'before_inference'})
         start=time.monotonic()
         try: result,raw=self.post('/completion',request)
         except BaseException:
