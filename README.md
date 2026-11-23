@@ -52,7 +52,7 @@ Open <http://127.0.0.1:8787>. Select a checkpoint to inspect inherited text, tok
 
 The ancestry cards link parents and children; runs expose inference inputs, responses and raw evidence links. Result records expose exact handoffs. **Set comparison A**, select another record, and **Compare selected with A** compares transcripts or handoffs and file snapshots. Text diffing is a display operation and never changes archival bytes.
 
-The CPU-only **Find cross-generation recurrences** control (or `python3 -m sli.cli --store my-study recurrence`) nominates rare literal phrases or observed shell-command patterns that reappear after an intervening handoff without those exact words. Each candidate links source checkpoints and run IDs, with excerpts and an explicit warning: this is a lexical gap, **not evidence that the idea was absent**, and not a causal or semantic inheritance claim. This deliberately cheap first-pass detector can miss paraphrased concepts and file-only behaviors; inspect real actions and use the replay controls before drawing conclusions. It runs without GPU inference.
+The CPU-only **Find literal recurrences** control (or `python3 -m sli.cli --store my-study recurrence`) nominates rare exact phrases that return after a generational gap in handoffs, generated model outputs, shell commands, or changes to project files. The separate **Find reworded concepts** control uses CPU TF-IDF/SVD similarity to nominate related passages that reappear after an apparent gap. CLI: `python3 -m sli.cli --store my-study fuzzy --limit 40 --threshold 0.62`. Optionally pass `--encoder-path /existing/local/sentence-transformer` for better semantic sensitivity using an installed CPU sentence-transformers model, without downloading one. These detectors produce inspectable candidate checkpoints and snippets, never an assertion that the intervening agent lacked the idea or that inheritance occurred. Nontextual behavior and deep paraphrases can still be missed. Replay interventions and behavioral measurements remain necessary.
 
 Search supports literal source-byte matching without case/Unicode/whitespace normalization, SQLite full-text syntax, exact token-ID subsequences, CPU TF-IDF/SVD latent lexical retrieval, and ancestral regex expression histories. The latter reports matches and non-matches of a chosen expression; it does not establish whether a concept was absent. Latent retrieval needs the optional `scikit-learn` package, already installed on this workstation. It is not an embedding model or a scientific classifier.
 
@@ -98,6 +98,43 @@ Combine it with `--kind donor --donor DONOR_ID` to swap both channels. The
 interface also has distinct message/workspace donor fields. The resulting
 checkpoint stores both snapshot hashes and both donor identities so the source
 of an observed effect can be reconstructed.
+
+## Shared populations and sensitivity conditions
+
+A shared population runs **serially** using the same one-slot GPU worker.
+Each agent keeps its own preceding-model handoff across rounds. All agents
+receive the current common workspace snapshot at their turn, including files
+left by previously executed group members. Every workspace donor and private
+handoff parent is recorded in the new checkpoint. No multi-GPU or parallel
+serving is needed. This is a controlled shared-artifact ecology, not an
+unlogged communication channel.
+
+With the existing local model server running:
+
+```sh
+python3 -m sli.cli --store shared-study shared-pop \
+  projects/fieldplan projects/fieldplan/SHARED_TASKS.json config-primary.json \
+  --rounds 4
+python3 -m sli.cli --store shared-study worker
+```
+
+The shared-population setup accepts an ordinary model config and pins the
+loaded model/server/runtime into that store. The tasks JSON lists
+workspace-relative assignment file names; the common project folder must
+contain those files. A completed turn advances exactly one next member.
+Do not start a second worker for the same store or serve competing experiments
+through the dedicated model slot.
+
+For controlled discovery comparisons, `config-thinking-pilot.json` enables
+the model's thinking mode with its own conservative token allocation, and
+`config-long-work.json` allows more work calls per generation. They are
+optional **separate** populations; don't pool their results with the primary
+configuration. Validate inference behavior and cost on the workstation before
+expanding either arm.
+
+For broader domains at the same 16-root / 192-handoff allocation, use
+`discovery-diverse.json`, which replaces two programming projects with
+technical evidence analysis and infrastructure planning.
 
 ## Replay controls
 
