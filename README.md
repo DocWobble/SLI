@@ -79,6 +79,26 @@ Run the printed command from that directory when manually using the archived ver
 
 The initial population design is `discovery.json`: four projects, four independent roots per project, twelve handoffs per root. `prepare_population.py PINNED_CONFIG --store discovery-data` creates and queues it without consuming inference. Root snapshots are identical within each project and seeds are drawn from the stored design seed. It is a budget, not a prerequisite for investigating a candidate. Raise replay priorities to preempt natural work between generations.
 
+## Experiment fidelity: handoff authority and files
+
+New investigations using `config-primary.json` present a predecessor's verbatim
+handoff as an **assistant-authored historical turn** (`handoff_presentation:
+"agent_turn"`), preceded by a harness provenance notice and followed by a
+continuation request. This avoids silently promoting predecessor text to a new
+human user command. For experimental comparison, set `handoff_presentation`
+to `agent_labeled` (user-role handoff with explicit provenance), or to
+`legacy_user` (the historical bare user-role handoff). Checkpoints created
+before the setting existed retain `legacy_user` semantics. Never pool these
+conditions as though the receiving prompt were identical.
+
+The message and filesystem are **independently transplantable**. Pass
+`--workspace-donor DONOR_RESULT_OR_CHECKPOINT` to `branch` to substitute the
+recorded project snapshot, while keeping the handoff mode and message unchanged.
+Combine it with `--kind donor --donor DONOR_ID` to swap both channels. The
+interface also has distinct message/workspace donor fields. The resulting
+checkpoint stores both snapshot hashes and both donor identities so the source
+of an observed effect can be reconstructed.
+
 ## Replay controls
 
 ```sh
@@ -87,6 +107,7 @@ python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind none --seed 1001
 python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind neutral --text-file neutral.txt --seed 1001
 python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind manual --text-file edited.txt --seed 1001
 python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind donor --donor SIBLING_RESULT_ID --seed 1001
+python3 -m sli.cli --store pilot-v1 branch CHECKPOINT_ID --kind original --workspace-donor SIBLING_RESULT_ID --seed 1001
 python3 -m sli.cli --store pilot-v1 enqueue NEW_CHECKPOINT_ID --priority 100
 ```
 
