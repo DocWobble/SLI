@@ -13,6 +13,7 @@ def main():
     a=sub.add_parser('runtime'); a.add_argument('path'); a.add_argument('--test-packages')
     a=sub.add_parser('init'); a.add_argument('project'); a.add_argument('task'); a.add_argument('config'); a.add_argument('--seed',type=int)
     a=sub.add_parser('series'); a.add_argument('checkpoint'); a.add_argument('--handoffs',type=int,default=12); a.add_argument('--priority',type=int,default=0)
+    a=sub.add_parser('shared-pop'); a.add_argument('project'); a.add_argument('tasks'); a.add_argument('config'); a.add_argument('--rounds',type=int,default=4); a.add_argument('--priority',type=int,default=0); a.add_argument('--seed',type=int,default=3917)
     a=sub.add_parser('enqueue'); a.add_argument('checkpoint'); a.add_argument('--priority',type=int,default=0)
     a=sub.add_parser('worker'); a.add_argument('--once',action='store_true')
     a=sub.add_parser('lineage'); a.add_argument('checkpoint'); a.add_argument('--handoffs',type=int,default=12)
@@ -59,6 +60,18 @@ def main():
     elif args.cmd=='series':
         from .scheduling import series
         result=series(e,args.checkpoint,args.handoffs,args.priority)
+    elif args.cmd=='shared-pop':
+        from .shared import create
+        project=Path(args.project)
+        names=json.loads(Path(args.tasks).read_text())
+        if not isinstance(names,list) or not names: raise ValueError('Tasks file must contain a nonempty JSON list of workspace-relative assignment filenames')
+        tasks=[]
+        for name in names:
+            task=(project/name).resolve()
+            if not task.is_relative_to(project.resolve()) or not task.is_file(): raise ValueError('Invalid shared task path')
+            tasks.append(task.read_bytes().decode('utf-8'))
+        config=json.loads(Path(args.config).read_text())
+        result=create(e,tasks,s.snapshot(project),config,rounds=args.rounds,priority=args.priority,seed=args.seed)
     elif args.cmd=='enqueue': result=e.enqueue(args.checkpoint,args.priority)
     elif args.cmd=='worker': e.worker(args.once)
     elif args.cmd=='lineage':
