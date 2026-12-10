@@ -1,4 +1,10 @@
-## Run it yourself in a visible command window
+# SLI — Autonomous Agent Lineage Instrument
+
+A local research instrument for collecting exact agent handoffs, preserving execution evidence and replaying successor agents under controlled changes to inherited information. Python, SQLite, Bubblewrap and local llama.cpp inference; no paid API is required. Collection is separate from hypothesis testing.
+
+**Release status:** research preview with recorded development-host experiments. The historical configuration files and evidence retain their original paths for provenance. A new installation requires a compatible local model, inference server and runtime, and review of all configuration paths before running. The desktop service examples below describe the original workstation, not an automatic installation process. Start with [configuration and experiment setup](#prepare-a-different-project) and [validation](#validation).
+
+## Development workstation: foreground controller
 
 Double-click **SLI Experiment** on your desktop. The window opens paused and stays
 available after Codex exits. Type `run 15` and Enter to grant 15 minutes of GPU
@@ -10,7 +16,7 @@ work; choose a different positive number of minutes for your own allowance.
 - `logs`: inspect recent inference-server and worker diagnostics.
 - `quit`, Ctrl+C, or closing the window: stop inference and exit.
 
-From an existing terminal, run `/home/director/sli/run-sli` for the same foreground
+From an existing terminal in the original installation, run `/home/director/sli/run-sli` for the same foreground
 controller. To open the desktop window from any shell, use
 `systemctl --user start sli-console.service`. The investigation UI is available
 at http://127.0.0.1:8787. No Codex session is required for these operations.
@@ -28,7 +34,7 @@ the same idle/progress checks itself and never starts inference at login. The
 CPU-only UI service remains independent. Full process logs are retained in
 `pilot-v1/foreground-model.log` and `pilot-v1/foreground-worker.log`.
 
-## SLI — local autonomous agent lineage instrument
+## Research design
 
 **Collection is not analysis.** The live experiment records every observation and follows the explicit experiment schedule. It does not screen, score, classify, or prioritize observations according to a hypothesis. Investigators work on a separate exported corpus. They decide what to study and explicitly schedule any follow-up experiments.
 
