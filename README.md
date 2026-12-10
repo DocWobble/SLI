@@ -4,6 +4,16 @@ A local research instrument for collecting exact agent handoffs, preserving exec
 
 **Release status:** research preview with recorded development-host experiments. The historical configuration files and evidence retain their original paths for provenance. A new installation requires a compatible local model, inference server and runtime, and review of all configuration paths before running. The desktop service examples below describe the original workstation, not an automatic installation process. Start with [configuration and experiment setup](#prepare-a-different-project) and [validation](#validation).
 
+## Portable foreground launch
+
+From the cloned repository, after preparing a compatible study store and its model/runtime configuration:
+
+```sh
+./run-sli --store /path/to/study --model /path/to/model.gguf --server /path/to/llama-server --context 32768
+```
+
+The model and server flags control the foreground backend; the study's pinned configuration must identify the same model, server and runtime. `SLI_MODEL` and `SLI_SERVER` are also supported. The original development defaults remain for existing workstation scripts. Inference begins only after an explicit `run` command.
+
 ## Development workstation: foreground controller
 
 Double-click **SLI Experiment** on your desktop. The window opens paused and stays
