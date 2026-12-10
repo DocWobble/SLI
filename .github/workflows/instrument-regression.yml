@@ -1,9 +1,20 @@
 name: Instrument regression
 on:
+  push:
+    paths:
+      - 'sli/**'
+      - 'tests/**'
+      - 'console.py'
+      - 'start_model.py'
+      - 'run-sli'
+      - '.github/workflows/instrument-regression.yml'
   pull_request:
     paths:
       - "sli/**"
       - "tests/**"
+      - "console.py"
+      - "start_model.py"
+      - "run-sli"
       - ".github/workflows/instrument-regression.yml"
   workflow_dispatch:
 jobs:
@@ -17,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile instrument and tests
-        run: python -m compileall -q sli tests
+        run: python -m compileall -q sli tests console.py start_model.py
       - name: Install CPU similarity test dependencies
         run: python -m pip install --quiet numpy scipy scikit-learn
       - name: Install Bubblewrap for sandbox regression tests
