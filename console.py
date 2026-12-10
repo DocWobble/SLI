@@ -5,7 +5,7 @@ from pathlib import Path
 from sli.store import Store
 from sli.guard import Guard
 ROOT=Path(__file__).resolve().parent
-MODEL='/home/director/llm-models/llamacpp/models/Qwen3_5-35B-A3B-UD-IQ3_S/model.gguf'
+MODEL=os.environ.get('SLI_MODEL','/home/director/llm-models/llamacpp/models/Qwen3_5-35B-A3B-UD-IQ3_S/model.gguf')
 
 class Session:
     def __init__(self,store,model_command=None,worker_command=None):
@@ -93,14 +93,16 @@ class Session:
         for key in ('stdout','stderr'):print(key+':\n'+self.s.read(b[key]).decode(errors='replace')[-6000:],flush=True)
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--store',default=str(ROOT/'pilot-v1'));a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--store',default=str(ROOT/'pilot-v1'));p.add_argument('--model',default=MODEL);p.add_argument('--server',default=os.environ.get('SLI_SERVER'));p.add_argument('--context',type=int,default=32768);a=p.parse_args()
     os.chdir(ROOT);s=Store(a.store)
     with open(s.root/'console.lock','a') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise SystemExit('Another SLI console is already open')
         for unit in ('sli-model.service','sli-worker.service'):
             if subprocess.run(['systemctl','--user','is-active','--quiet',unit]).returncode==0:raise SystemExit('Stop background SLI model/worker services first')
-        session=Session(s)
+        model_command=[sys.executable,str(ROOT/'start_model.py'),str(Path(a.model).expanduser().resolve()),'--context',str(a.context)]
+        if a.server:model_command.extend(['--server',str(Path(a.server).expanduser().resolve())])
+        session=Session(s,model_command=model_command)
         def interrupt(*_):raise KeyboardInterrupt
         for sig in (signal.SIGTERM,signal.SIGHUP,signal.SIGINT):signal.signal(sig,interrupt)
         print('\nSLI EXPERIMENT CONTROL — foreground process owner\nGPU starts only when you type run. Closing this window stops inference.\n\nrun [minutes]  Start/resume (default 15-minute allowance)\nstop           Pause and release GPU; retain saved work\nstatus         Show active generation and queue\nlast           Show latest actual tool command and results\nlogs           Show recent model/worker diagnostics\nquit           Stop inference and close this window\n\nInvestigation interface: http://127.0.0.1:8787\nCommands require Enter.\n',flush=True)
